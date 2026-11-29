@@ -6,7 +6,7 @@ worth showing, and showing them against different fixtures would prove nothing:
 any difference in a run could be blamed on the data rather than the transport.
 So one set of fixtures is served over both.
 
-    /soc/*        /utility/*      /payer/*      /iam/*      REST, as custom tools
+    /soc/*  /cyber/*  /utility/*      /payer/*      /iam/*      REST, as custom tools
     /mcp                                                    the same operations as MCP
 
 **Tools are derived from the routes, not listed here.** Every route with an
@@ -33,12 +33,14 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
 from fastapi.routing import APIRoute
 from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 
 from services import (
     battery_api,
+    cyber_api,
     discom_api,
     iam_api,
     payer_api,
@@ -62,6 +64,8 @@ SERVICES: dict[str, FastAPI] = {
     "payer": payer_api.app,
     "iam": iam_api.app,
     "discom": discom_api.app,
+    # The CyberSecurity agents' stand-in security stack (services/cyber_api.py).
+    "cyber": cyber_api.app,
     "battery": battery_api.app,
     # Sample client back offices (services/sample_clients.py): what IndicusAI's
     # chat bot reaches through data connectors, as it would a real client's.
@@ -218,6 +222,18 @@ for _name, _app in SERVICES.items():
 # for the platform's ready-made connectors: REST only, not MCP tools.
 for _name, _app in sample_vendors.APPS.items():
     app.mount(f"/vendors/{_name}", _app)
+
+
+@app.get("/datasets", include_in_schema=False)
+def datasets() -> HTMLResponse:
+    """The demo data a prospect may see (docs.indicus-ai.com), one link per estate."""
+    return HTMLResponse("""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IndicusAI demo data</title><style>body{font:15px/1.5 system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;color:#1d2433}
+li{margin:.8rem 0}a{color:#2856c6}</style></head><body><h1>IndicusAI demo data</h1>
+<p>The invented businesses the ready-made agents read by default. Read-only; no real people or companies.</p><ul>
+<li><b>CyberSecurity</b>: Sahyog Finance, a fictional NBFC's security estate — <a href="/cyber/guide">test-data guide</a> · <a href="/cyber/docs">API reference</a></li>
+<li><b>DISCOM</b>: an electricity distribution company's consumers, billing, metering, theft and complaints — <a href="/discom/docs">API reference</a></li>
+</ul></body></html>""")
 
 
 @app.get("/health")
