@@ -550,8 +550,11 @@ def guide() -> "HTMLResponse":
 
     from fastapi.responses import HTMLResponse
 
+    def link(path: str) -> str:
+        return '<a href="' + path + '"><code>' + e(path.split("/")[-1]) + "</code></a>"
+
     rows = "".join(
-        f"<tr><td><b>{sid}</b></td><td><b>{e(title)}</b><br>{e(text)}</td><td>{' '.join(f'<a href=\"{p}\"><code>{e(p.split(chr(47))[-1])}</code></a>' for p in links)}</td></tr>"
+        f"<tr><td><b>{sid}</b></td><td><b>{e(title)}</b><br>{e(text)}</td><td>{' '.join(link(p) for p in links)}</td></tr>"
         for sid, title, text, links in STORIES
     )
     asks = "".join(f"<tr><td>{e(a)}</td><td>“{e(q)}”</td></tr>" for a, q in QUESTIONS)
