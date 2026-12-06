@@ -30,6 +30,11 @@ platform administrator turns it on under **Administration → Features →** the
 demo organisation **→ Recovery Bot: On**, and then you re-run the seed. Do not work
 around this before a client demo. The switch is part of what you are selling.
 
+The seed also marks the workspace **test data only** (Recovery Bot → Settings →
+Compliance): every patient in it is made up, so no BAA is needed. That card is worth
+showing a buyer. In a real practice's workspace nothing with patient information can be
+uploaded, and no AI can see it, until the practice's signed BAA is recorded there.
+
 Log in as `demo@example.com` and switch to **Recover — Bright Smile Dental**.
 **Recovery Bot → Work queue** should show **35 open findings, $7,390.44**.
 

@@ -115,6 +115,16 @@ async def main() -> int:
             print(f"   /recover/settings answered {probe.status_code}: {probe.text[:300]}")
             return 1
 
+        # Every patient here is made up: mark the workspace as test data only, which
+        # is what lets patient-data imports in without a BAA (Recovery Bot → Settings
+        # → Compliance). A real practice records its BAA instead.
+        marked = await c.put("/recover/compliance", json={"test_data_only": True})
+        if marked.status_code == 200:
+            print("   Marked as test data only (synthetic patients; no BAA needed)")
+        elif marked.status_code != 404:  # an older platform without compliance
+            print(f"   could not mark the workspace as test data: {marked.text[:200]}")
+            return 1
+
         # --- 1. payers ---
         print("\n1. Payers")
         payers = {p["name"]: p for p in (await c.get("/recover/payers")).json()["payers"]}
