@@ -1,14 +1,14 @@
-# Client demo — Recovery Bot (insurance underpayments and denials)
+# Client demo — Dental AI (insurance underpayments and denials)
 
 The five-minute version, against the seeded **Recover — Bright Smile Dental**
 workspace. Read this one while presenting. The audience is a practice owner or
-a billing lead. The point to land is that Recovery Bot reads every remittance line
+a billing lead. The point to land is that Dental AI reads every remittance line
 against the contract, shows its arithmetic, and tells you which fights are worth
 having.
 
 Every figure below comes from the default sample (`services/recover_sample.py`,
 payments up to 2026-12-04). `data/recover/manifest.json` lists every planted
-case with the finding Recovery Bot should reach. If the numbers on screen differ,
+case with the finding Dental AI should reach. If the numbers on screen differ,
 the manifest is right and the workspace has extra data in it.
 
 ---
@@ -24,19 +24,19 @@ curl -s -o /dev/null -w '%{http_code}\n' localhost:5173   # UI
 ```
 
 The seed must end with **`matches manifest.json`** under step 5. If it stops
-with *"Recovery Bot is not enabled for the demo organisation"*, the feature is off.
-Recovery Bot is sold separately and is off for every organisation by default. A
+with *"Dental AI is not enabled for the demo organisation"*, the feature is off.
+Dental AI is sold separately and is off for every organisation by default. A
 platform administrator turns it on under **Administration → Features →** the
-demo organisation **→ Recovery Bot: On**, and then you re-run the seed. Do not work
+demo organisation **→ Dental AI: On**, and then you re-run the seed. Do not work
 around this before a client demo. The switch is part of what you are selling.
 
-The seed also marks the workspace **test data only** (Recovery Bot → Settings →
+The seed also marks the workspace **test data only** (Dental AI → Settings →
 Compliance): every patient in it is made up, so no BAA is needed. That card is worth
 showing a buyer. In a real practice's workspace nothing with patient information can be
 uploaded, and no AI can see it, until the practice's signed BAA is recorded there.
 
 Log in as `demo@example.com` and switch to **Recover — Bright Smile Dental**.
-**Recovery Bot → Work queue** should show **35 open findings, $7,390.44**.
+**Dental AI → Work queue** should show **35 open findings, $7,390.44**.
 
 What the seed loaded (all of it fictional):
 
@@ -72,7 +72,7 @@ Search **`HLD2631500219`**: Harborline, root canal D3330, 2026-11-11.
 - **The payoff is the hint line:** *"Priced as if under 'Keystone Value network
   agreement' ($702.00): the claim may have gone through a leased network."*
   Harborline did not short-pay at random. It priced this claim on another
-  network's (lower) schedule. Nobody told Recovery Bot to compare against other
+  network's (lower) schedule. Nobody told Dental AI to compare against other
   contracts.
 
 Filter the queue to Harborline: **5 claims, 11 lines, $422.00**, every one
@@ -93,7 +93,7 @@ quadrants of D4341, 2026-11-13, **$208.00 each, $416.00 in all**.
 - The payer gave reason **CO-252** (an attachment is required) and remark **N706**
   (documentation missing). For SRP, the missing document is the periodontal
   charting.
-- Recovery Bot's recommendation is **Correct and resubmit**, 60% likely, with the
+- Dental AI's recommendation is **Correct and resubmit**, 60% likely, with the
   attachment checklist already filled in: *the documentation the remark code
   asks for*, *radiographs or images*, *clinical narrative*, and (from N706)
   *the documentation the claim was missing*.
@@ -119,12 +119,12 @@ quadrants of D4341, 2026-11-13, **$208.00 each, $416.00 in all**.
 There are three more SRP denials (two Harborline, one Keystone): 7 lines and
 $1,248.00 in all.
 
-### 4 · The frequency reduction Recovery Bot will not fight (30 seconds)
+### 4 · The frequency reduction Dental AI will not fight (30 seconds)
 
 Search **`KVN2629600231`**: Keystone, prophylaxis D1110, 2026-10-23, **$64.00**,
 reason **CO-119** (the plan's frequency limit was reached).
 
-Recovery Bot classifies this as **reduced**, not underpaid. The arithmetic is right:
+Dental AI classifies this as **reduced**, not underpaid. The arithmetic is right:
 the allowed amount matches the contract, and the plan's limit explains why
 nothing was paid. The recommendation is **A person reviews it**, not an appeal,
 at **15%** likelihood, and the only useful attachment is *"history showing the
@@ -143,7 +143,7 @@ shows it does not.
 | Lines | 373 paid correctly, 17 underpaid, 10 denied, 8 reduced, **5 held** |
 
 Point at the gaps section. The **5 Copperleaf lines are held**, under *"missing a
-contract with Copperleaf Health Plans"*. Recovery Bot does not guess what an
+contract with Copperleaf Health Plans"*. Dental AI does not guess what an
 unknown contract would have paid. It names the missing input and waits. Adding
 the contract reprices those lines.
 
@@ -194,7 +194,7 @@ everything else still works.
 
 ## What is planted (the cheat sheet)
 
-| Case | Payer | Lines | Recovery Bot says | Amount | Look at |
+| Case | Payer | Lines | Dental AI says | Amount | Look at |
 |---|---|---|---|---|---|
 | Leased network | Harborline | 11 (5 claims) | underpaid, hint names Keystone | $422.00 | `HLD2631500219` |
 | Crowns 7% low in October | Summit Crest | 5 | underpaid | $314.44 | `SCD2627500213` |
@@ -214,7 +214,7 @@ write-offs and PR-1/2/3 patient shares.
 
 | Symptom | Cause | Say / do |
 |---|---|---|
-| Recovery Bot missing from the menu, or a 403 | Feature off for the organisation | Not live. Turning it on is an administrator's job, and you can say so: *"it is licensed per organisation."* |
+| Dental AI missing from the menu, or a 403 | Feature off for the organisation | Not live. Turning it on is an administrator's job, and you can say so: *"it is licensed per organisation."* |
 | Queue shows more than 35, or other totals | The workspace has other imports | Seed a clean one: `RECOVER_WORKSPACE="Recover — demo 2" .venv/bin/python seeds/recover.py` |
 | Explain / AI buttons answer with an error | No model key in this workspace | *"That is the AI part being optional."* Carry on with the plain letter. |
 | Deadlines show as passed | Data is older than the payers' appeal windows | Regenerate with today's dates (below) into a fresh workspace. |

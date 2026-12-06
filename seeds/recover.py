@@ -1,12 +1,12 @@
-"""Seed the Recovery Bot demo: Bright Smile Dental's payers, contracts, fee schedules and 90 days of remittances.
+"""Seed the Dental AI demo: Bright Smile Dental's payers, contracts, fee schedules and 90 days of remittances.
 
     docker compose exec mcp-tools python seeds/recover.py      # on a deployment
     .venv/bin/python seeds/recover.py                          # on a laptop
 
-Everything goes in through the platform's Recovery Bot API as demo@example.com, the
+Everything goes in through the platform's Dental AI API as demo@example.com, the
 way a billing team would put it in: payers, a contract per payer with its
 effective dates, each contract's fee schedule, then the remittances (X12 835s,
-and one spreadsheet of paper EOBs). Recovery Bot assesses each line as it arrives.
+and one spreadsheet of paper EOBs). Dental AI assesses each line as it arrives.
 
 The files come from services/recover_sample.py and live in data/recover/
 (gitignored, like every generated fixture here). If that folder has no
@@ -16,7 +16,7 @@ Safe to re-run: payers and contracts are found by name before anything is
 created, a fee schedule re-uploaded replaces itself, and the platform recognises
 a remittance file it has already taken in.
 
-Recovery Bot is sold separately and is off for a new organisation. If it is off, this
+Dental AI is sold separately and is off for a new organisation. If it is off, this
 stops and says so; turning it on is a platform administrator's decision.
 
     PLATFORM_API_URL     the platform being seeded (default http://127.0.0.1:8000/api/v1)
@@ -68,11 +68,11 @@ def _feature_off(resp: httpx.Response) -> bool:
 
 def _feature_message() -> None:
     print(
-        "\n   Recovery Bot is not enabled for the demo organisation.\n"
+        "\n   Dental AI is not enabled for the demo organisation.\n"
         "   It is sold separately and is off for every organisation until it is switched on.\n"
-        f"   A platform administrator must turn the Recovery Bot feature on for the organisation\n"
+        f"   A platform administrator must turn the Dental AI feature on for the organisation\n"
         f"   {DEMO_EMAIL} belongs to: Administration -> Features -> that organisation ->\n"
-        "   Recovery Bot: On (or PUT /entitlements/organizations/{id} {\"features\": {\"recover\": true}}\n"
+        "   Dental AI: On (or PUT /entitlements/organizations/{id} {\"features\": {\"recover\": true}}\n"
         "   as a platform administrator). Then re-run this seed. Nothing was changed apart from\n"
         "   the workspace, which a re-run reuses."
     )
@@ -116,7 +116,7 @@ async def main() -> int:
             return 1
 
         # Every patient here is made up: mark the workspace as test data only, which
-        # is what lets patient-data imports in without a BAA (Recovery Bot → Settings
+        # is what lets patient-data imports in without a BAA (Dental AI → Settings
         # → Compliance). A real practice records its BAA instead.
         marked = await c.put("/recover/compliance", json={"test_data_only": True})
         if marked.status_code == 200:
@@ -211,8 +211,8 @@ async def main() -> int:
         print(f"   {totals['new']} files taken in ({totals['lines']} lines), "
               f"{totals['duplicate']} already there")
 
-        # --- 4. Recovery Bot's agents and skills ---
-        print("\n4. Recovery Bot setup")
+        # --- 4. Dental AI's agents and skills ---
+        print("\n4. Dental AI setup")
         setup = await c.post("/recover/setup")
         if setup.status_code == 200:
             body = setup.json()
