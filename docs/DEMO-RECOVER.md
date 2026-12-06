@@ -1,14 +1,14 @@
-# Client demo — Recover (insurance underpayments and denials)
+# Client demo — Recovery Bot (insurance underpayments and denials)
 
 The five-minute version, against the seeded **Recover — Bright Smile Dental**
 workspace. Read this one while presenting. The audience is a practice owner or
-a billing lead. The point to land is that Recover reads every remittance line
+a billing lead. The point to land is that Recovery Bot reads every remittance line
 against the contract, shows its arithmetic, and tells you which fights are worth
 having.
 
 Every figure below comes from the default sample (`services/recover_sample.py`,
 payments up to 2026-12-04). `data/recover/manifest.json` lists every planted
-case with the finding Recover should reach. If the numbers on screen differ,
+case with the finding Recovery Bot should reach. If the numbers on screen differ,
 the manifest is right and the workspace has extra data in it.
 
 ---
@@ -24,14 +24,14 @@ curl -s -o /dev/null -w '%{http_code}\n' localhost:5173   # UI
 ```
 
 The seed must end with **`matches manifest.json`** under step 5. If it stops
-with *"Recover is not enabled for the demo organisation"*, the feature is off.
-Recover is sold separately and is off for every organisation by default. A
+with *"Recovery Bot is not enabled for the demo organisation"*, the feature is off.
+Recovery Bot is sold separately and is off for every organisation by default. A
 platform administrator turns it on under **Administration → Features →** the
-demo organisation **→ Recover: On**, and then you re-run the seed. Do not work
+demo organisation **→ Recovery Bot: On**, and then you re-run the seed. Do not work
 around this before a client demo. The switch is part of what you are selling.
 
 Log in as `demo@example.com` and switch to **Recover — Bright Smile Dental**.
-**Recover → Work queue** should show **35 open findings, $7,390.44**.
+**Recovery Bot → Work queue** should show **35 open findings, $7,390.44**.
 
 What the seed loaded (all of it fictional):
 
@@ -67,7 +67,7 @@ Search **`HLD2631500219`**: Harborline, root canal D3330, 2026-11-11.
 - **The payoff is the hint line:** *"Priced as if under 'Keystone Value network
   agreement' ($702.00): the claim may have gone through a leased network."*
   Harborline did not short-pay at random. It priced this claim on another
-  network's (lower) schedule. Nobody told Recover to compare against other
+  network's (lower) schedule. Nobody told Recovery Bot to compare against other
   contracts.
 
 Filter the queue to Harborline: **5 claims, 11 lines, $422.00**, every one
@@ -88,7 +88,7 @@ quadrants of D4341, 2026-11-13, **$208.00 each, $416.00 in all**.
 - The payer gave reason **CO-252** (an attachment is required) and remark **N706**
   (documentation missing). For SRP, the missing document is the periodontal
   charting.
-- Recover's recommendation is **Correct and resubmit**, 60% likely, with the
+- Recovery Bot's recommendation is **Correct and resubmit**, 60% likely, with the
   attachment checklist already filled in: *the documentation the remark code
   asks for*, *radiographs or images*, *clinical narrative*, and (from N706)
   *the documentation the claim was missing*.
@@ -114,12 +114,12 @@ quadrants of D4341, 2026-11-13, **$208.00 each, $416.00 in all**.
 There are three more SRP denials (two Harborline, one Keystone): 7 lines and
 $1,248.00 in all.
 
-### 4 · The frequency reduction Recover will not fight (30 seconds)
+### 4 · The frequency reduction Recovery Bot will not fight (30 seconds)
 
 Search **`KVN2629600231`**: Keystone, prophylaxis D1110, 2026-10-23, **$64.00**,
 reason **CO-119** (the plan's frequency limit was reached).
 
-Recover classifies this as **reduced**, not underpaid. The arithmetic is right:
+Recovery Bot classifies this as **reduced**, not underpaid. The arithmetic is right:
 the allowed amount matches the contract, and the plan's limit explains why
 nothing was paid. The recommendation is **A person reviews it**, not an appeal,
 at **15%** likelihood, and the only useful attachment is *"history showing the
@@ -138,7 +138,7 @@ shows it does not.
 | Lines | 373 paid correctly, 17 underpaid, 10 denied, 8 reduced, **5 held** |
 
 Point at the gaps section. The **5 Copperleaf lines are held**, under *"missing a
-contract with Copperleaf Health Plans"*. Recover does not guess what an
+contract with Copperleaf Health Plans"*. Recovery Bot does not guess what an
 unknown contract would have paid. It names the missing input and waits. Adding
 the contract reprices those lines.
 
@@ -170,9 +170,9 @@ the workspace runs with `ai_mode = rules`, and the automatic switches
 A person can ask for three things, each a single model call that shows its cost
 on the finding's or the appeal's timeline:
 
-1. **Explain** on a finding. The *Recover Analyst* agent explains it in plain
+1. **Explain** on a finding. The *Recovery Analyst* agent explains it in plain
    words for a front-desk person, using only the finding's facts.
-2. **Rewrite with AI** on a draft. The *Recover Appeal Writer* agent polishes
+2. **Rewrite with AI** on a draft. The *Recovery Appeal Writer* agent polishes
    the letter and drafts the **clinical narrative** from chart notes the person
    pastes in. Where the notes do not say enough, it writes
    `[CLINICIAN TO COMPLETE: …]`, and **approval is blocked** until a clinician
@@ -189,7 +189,7 @@ everything else still works.
 
 ## What is planted (the cheat sheet)
 
-| Case | Payer | Lines | Recover says | Amount | Look at |
+| Case | Payer | Lines | Recovery Bot says | Amount | Look at |
 |---|---|---|---|---|---|
 | Leased network | Harborline | 11 (5 claims) | underpaid, hint names Keystone | $422.00 | `HLD2631500219` |
 | Crowns 7% low in October | Summit Crest | 5 | underpaid | $314.44 | `SCD2627500213` |
@@ -209,7 +209,7 @@ write-offs and PR-1/2/3 patient shares.
 
 | Symptom | Cause | Say / do |
 |---|---|---|
-| Recover missing from the menu, or a 403 | Feature off for the organisation | Not live. Turning it on is an administrator's job, and you can say so: *"it is licensed per organisation."* |
+| Recovery Bot missing from the menu, or a 403 | Feature off for the organisation | Not live. Turning it on is an administrator's job, and you can say so: *"it is licensed per organisation."* |
 | Queue shows more than 35, or other totals | The workspace has other imports | Seed a clean one: `RECOVER_WORKSPACE="Recover — demo 2" .venv/bin/python seeds/recover.py` |
 | Explain / AI buttons answer with an error | No model key in this workspace | *"That is the AI part being optional."* Carry on with the plain letter. |
 | Deadlines show as passed | Data is older than the payers' appeal windows | Regenerate with today's dates (below) into a fresh workspace. |

@@ -1,4 +1,4 @@
-"""Sample remittances for the Recover demo: one fictional dental group, 90 days.
+"""Sample remittances for the Recovery Bot demo: one fictional dental group, 90 days.
 
     .venv/bin/python services/recover_sample.py                 # writes data/recover/
     .venv/bin/python services/recover_sample.py --end 2027-03-05 --out /tmp/rc
@@ -10,7 +10,7 @@ on file. Every name, member id, NPI and tax id is made up: the NPIs start 1999
 and the tax id is 99-9999901, which no one has been issued.
 
 Known problems are planted and every one is listed in manifest.json with the
-finding Recover should reach (kind and amount in cents):
+finding Recovery Bot should reach (kind and amount in cents):
 
     crown_underpayment   Summit Crest allows crowns (D2740/D2750) 7% below
                          contract for one calendar month             underpaid
