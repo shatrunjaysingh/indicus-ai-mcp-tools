@@ -46,6 +46,7 @@ import csv
 import io
 import json
 import random
+import tempfile
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -558,6 +559,100 @@ CASES = {
 }
 
 
+#: Each payer's own clinical policy, as a practice would copy it from the payer's provider manual.
+#: Invented wording for invented payers. `case` ties a policy to the planted problem it
+#: answers; it is written for every payer in that case. Crowns have no planted denial: the
+#: policy is there for "Before you send" and the X-ray check.
+POLICIES = (
+    {"key": "srp", "case": "srp_attachment", "number": "CP-112", "codes": ["D4341", "D4342"],
+     "title": "Periodontal scaling and root planing",
+     "excerpt": "Scaling and root planing is a covered benefit when periodontal charting taken within "
+                "the last six months shows pocket depths of 5 mm or greater on the teeth treated and "
+                "radiographs show bone loss. Charting must accompany the claim.",
+     "criteria": ["Full-mouth periodontal charting taken within the last 6 months, attached",
+                  "Pocket depths of 5 mm or more on each tooth treated",
+                  "Radiographs showing bone loss in the quadrant"]},
+    {"key": "implant", "case": "implant_auth", "number": "CP-301", "codes": ["D6010"],
+     "title": "Endosteal implants",
+     "excerpt": "Implants require prior authorization. The request must include a panoramic image, "
+                "the date the tooth was lost, and the reason a fixed or removable prosthesis is not "
+                "appropriate.",
+     "criteria": ["Prior authorization number on the claim",
+                  "Panoramic radiograph showing the site",
+                  "Date the tooth was extracted or lost",
+                  "Narrative on why a bridge or partial denture is not appropriate"]},
+    {"key": "prophy", "case": "frequency", "number": "CP-020", "codes": ["D1110"],
+     "title": "Adult prophylaxis frequency",
+     "excerpt": "Two prophylaxis visits are covered per benefit year. A third is covered when the "
+                "member has a documented medical condition that increases periodontal risk.",
+     "criteria": ["Dates of the prior prophylaxis visits this benefit year",
+                  "Documented condition that raises periodontal risk, when a third visit is billed"]},
+    {"key": "composite", "case": "alternate_benefit", "number": "CP-145",
+     "codes": ["D2391", "D2392", "D2393", "D2394"], "title": "Posterior composite restorations",
+     "excerpt": "Posterior composite restorations are reimbursed at the amalgam allowance unless the "
+                "tooth has a documented reason amalgam is contraindicated.",
+     "criteria": ["Tooth and surfaces restored",
+                  ("Documented reason amalgam is contraindicated (allergy, fracture risk, or a "
+                   "bonded restoration needed)")]},
+    {"key": "crowns", "case": "", "payers": ["summit", "harbor"], "number": "CP-204",
+     "codes": ["D2740", "D2750"], "title": "Crowns",
+     "excerpt": "Crowns are a covered benefit when the tooth cannot be restored with a direct "
+                "restoration because decay or fracture involves more than half of the tooth "
+                "structure. A pre-operative radiograph taken within 12 months is required.",
+     "criteria": ["Pre-operative radiograph of the tooth, taken within 12 months",
+                  "More than half of the tooth structure lost to decay or fracture",
+                  "Narrative stating why a direct restoration will not do"]},
+)
+
+#: Committed sample images (services/recover_images.py) and what the X-ray check should say.
+#: `claim` names the planted case whose first claim the image is checked against.
+IMAGES = (
+    {"file": "bw_19.jpg", "claim": "crown_underpayment", "code": "D2740", "tooth": "19",
+     "kind": "radiograph", "expect": "ready", "check": "",
+     "story": "A clean bitewing, exported from the imaging software and dated before treatment."},
+    {"file": "bw_19_copy.jpg", "claim": "srp_attachment", "code": "D4341", "tooth": "UR",
+     "kind": "radiograph", "expect": "risk", "check": "reused",
+     "story": "The same bitewing sent again with another patient's SRP claim. Check bw_19.jpg first."},
+    {"file": "pa_14_edited.jpg", "claim": "implant_auth", "code": "D6010", "tooth": "14",
+     "kind": "radiograph", "expect": "risk", "check": "edited",
+     "story": "A periapical saved by Photoshop after it was taken."},
+    {"file": "fmx_2024.jpg", "claim": "srp_attachment", "code": "D4341", "tooth": "UR",
+     "kind": "radiograph", "expect": "fix", "check": "too_old",
+     "story": "A full-mouth series from March 2024, more than 12 months before treatment."},
+    {"file": "pano_screenshot.png", "claim": "implant_auth", "code": "D6010", "tooth": "14",
+     "kind": "radiograph", "expect": "fix", "check": "too_small",
+     "story": "A 380 x 260 screenshot of a panoramic image instead of the export."},
+    {"file": "intraoral_photo.jpg", "claim": "crown_underpayment", "code": "D2740", "tooth": "19",
+     "kind": "radiograph", "expect": "fix", "check": "not_a_radiograph",
+     "story": "An intraoral colour photo attached where the radiograph should be."},
+)
+IMAGE_DIR = Path(__file__).resolve().parents[1] / "fixtures" / "recover-images"
+
+
+def write_policies(case_payers: dict[str, list[str]], end: date) -> list[dict]:
+    """Each policy for each payer it applies to. One is a year and more past its last check,
+    so the demo shows "check again"."""
+    out = []
+    for pol in POLICIES:
+        keys = pol.get("payers") or [k for k, p in PAYERS.items() if p.name in case_payers.get(pol["case"], [])]
+        for key in keys:
+            stale = pol["key"] == "srp" and key == "harbor"
+            out.append({
+                "payer": PAYERS[key].name,
+                "payer_key": key,
+                "title": pol["title"],
+                "reference": f"{PAYERS[key].code[:3]}-{pol['number']}",
+                "codes": pol["codes"],
+                "criteria": pol["criteria"],
+                "excerpt": pol["excerpt"],
+                "source_url": "",
+                "effective_from": date(end.year - (1 if stale else 0), 1, 1).isoformat(),
+                "reviewed_on": (end - timedelta(days=420 if stale else 60)).isoformat(),
+                "answers": pol["case"],
+            })
+    return out
+
+
 def generate(out: Path = OUT, end: date = DEFAULT_END) -> dict:
     pr = build(end)
     out.mkdir(parents=True, exist_ok=True)
@@ -665,8 +760,49 @@ def generate(out: Path = OUT, end: date = DEFAULT_END) -> dict:
         },
         "cases": cases,
     }
+    case_payers = {cs["case"]: cs["payers"] for cs in cases}
+    policies = write_policies(case_payers, end)
+    (out / "policies.json").write_text(json.dumps(policies, indent=2) + "\n")
+    manifest["policies"] = {"file": "policies.json", "count": len(policies),
+                            "stale": [f"{p['payer']}: {p['title']}" for p in policies
+                                      if (end - date.fromisoformat(p["reviewed_on"])).days > 365]}
+
+    first = {cs["case"]: cs["items"][0] for cs in cases if cs["items"]}
+    (out / "images").mkdir(exist_ok=True)
+    images = []
+    for img in IMAGES:
+        src = IMAGE_DIR / img["file"]
+        if src.is_file():
+            (out / "images" / img["file"]).write_bytes(src.read_bytes())
+        claim = first[img["claim"]]
+        # The claim's own payer: its remittance file is named after the payer's key.
+        payer = PAYERS[claim["file"].split("_")[0]]
+        images.append({**{k: v for k, v in img.items() if k != "claim"},
+                       "claim_ref": claim["patient_control"], "service_date": claim["service_date"],
+                       "payer": payer.name})
+    manifest["images"] = images
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
+
+
+def ready(out: Path = OUT, end: date = DEFAULT_END) -> Path:
+    """A folder holding the whole sample: `out` when it is complete, else written there, else
+    (a read-only mount, as on a deployment) written to a temporary folder. Same bytes either way."""
+    def complete(d: Path) -> bool:
+        return (d / "manifest.json").is_file() and (d / "policies.json").is_file() and (
+            not IMAGE_DIR.is_dir() or (d / "images").is_dir())
+
+    if complete(out):
+        return out
+    for d in (out, Path(tempfile.gettempdir()) / f"recover-sample-{end:%Y%m%d}"):
+        if complete(d):
+            return d
+        try:
+            generate(d, end)
+            return d
+        except OSError:
+            continue
+    raise OSError(f"Could not write the Dental AI sample to {out} or a temporary folder.")
 
 
 def main() -> None:
@@ -684,6 +820,7 @@ def main() -> None:
     for cs in m["cases"]:
         amt = "—" if cs["expected_cents"] is None else f"${cs['expected_cents'] / 100:,.2f}"
         print(f"  {cs['case']:<20} {cs['expected_kind']:<9} {cs['lines']:>3} lines  {amt:>11}")
+    print(f"  {m['policies']['count']} payer policies, {len(m['images'])} sample images for the X-ray check")
     print(f"  recoverable ${e['recoverable_cents'] / 100:,.2f}  (underpaid ${e['underpaid_cents'] / 100:,.2f}, "
           f"denied ${e['denied_cents'] / 100:,.2f}, reduced ${e['reduced_cents'] / 100:,.2f})")
 

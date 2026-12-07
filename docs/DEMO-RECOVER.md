@@ -23,7 +23,9 @@ curl -s localhost:8000/health                       # API up
 curl -s -o /dev/null -w '%{http_code}\n' localhost:5173   # UI
 ```
 
-The seed must end with **`matches manifest.json`** under step 5. If it stops
+The seed must end with **`matches manifest.json`** under step 5, then list ten
+payer policies (step 6) and six images *as expected* (step 7; on a re-run it says
+they were checked before). If it stops
 with *"Dental AI is not enabled for the demo organisation"*, the feature is off.
 Dental AI is sold separately and is off for every organisation by default. A
 platform administrator turns it on under **Administration → Features →** the
@@ -103,6 +105,15 @@ quadrants of D4341, 2026-11-13, **$208.00 each, $416.00 in all**.
   gets to the attachments. The letter is written from the facts alone, with no
   model involved. It names the claim, dates, codes, the reason codes and the
   $416.00 in dispute, so it can be sent even with AI switched off.
+- **The letter quotes Summit Crest's own policy.** Under the codes it reads *"Your
+  policy Periodontal scaling and root planing (SCD-CP-112) … applies to D4341. It
+  states: …"* and lists the policy's three criteria. Say: *"The payer's software
+  reviews your claim against its clinical policy. Dental AI answers in the payer's
+  own words."* The policy came from **Dental AI → Payer policies**, where the seed
+  entered it as a billing team copies it from a provider manual. Harborline's SRP
+  policy there is marked **check again**: it was last checked over a year ago.
+  A policy is quoted only for a denial or a reduction, never for a fee
+  underpayment, which the contract answers.
 - Click **Approve** with nothing attached. **It refuses**: *"Attach these, or
   waive them knowingly: …"*, followed by the four items. Approval checks the
   checklist: each item has to be attached, or waived knowingly by a named
@@ -163,6 +174,26 @@ recoverable figure.
 
 From a payer, **Renegotiation letter** drafts a fee-review request from the
 practice's own payment history.
+
+### 7 · The X-ray check (40 seconds)
+
+**Dental AI → X-ray check → Recent checks.** The seed checked six made-up images
+(synthetic patterns, not anyone's teeth) the way a payer's image review would:
+
+| Image | Result | Why |
+|---|---|---|
+| `bw_19.jpg` | Ready to send | Readable, dated before treatment, unedited |
+| `bw_19_copy.jpg` | **Would be flagged** | The same picture as `bw_19.jpg`, sent with another patient's SRP claim |
+| `pa_14_edited.jpg` | **Would be flagged** | Saved by Photoshop after it was taken |
+| `fmx_2024.jpg` | Fix before sending | Taken in March 2024, over 12 months before treatment |
+| `pano_screenshot.png` | Fix before sending | A 380 × 260 screenshot |
+| `intraoral_photo.jpg` | Fix before sending | A colour photo sent as the radiograph |
+
+Click the copy's row: *"Identical to an image checked earlier for claim
+BSDEL00213, tooth 19 …"* Say: *"Payers now run this on every attachment. You find out before
+you send, not from the denial."* Dental AI keeps the fingerprint, not the image.
+To show it live, download `bw_19.jpg` from docs.indicus-ai.com/recover/guide and
+check it again with any other claim number.
 
 ---
 

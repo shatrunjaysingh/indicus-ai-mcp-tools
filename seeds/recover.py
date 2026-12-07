@@ -1,4 +1,5 @@
-"""Seed the Dental AI demo: Bright Smile Dental's payers, contracts, fee schedules and 90 days of remittances.
+"""Seed the Dental AI demo: Bright Smile Dental's payers, contracts, fee schedules, 90 days of
+remittances, the payers' own policies, and six claim images run through the X-ray check.
 
     docker compose exec mcp-tools python seeds/recover.py      # on a deployment
     .venv/bin/python seeds/recover.py                          # on a laptop
@@ -47,13 +48,14 @@ def _usd(cents: int | None) -> str:
 
 
 def _manifest() -> dict:
-    path = DATA / "manifest.json"
-    if not path.is_file():
-        from services import recover_sample
+    global DATA
+    from services import recover_sample
 
-        print(f"   no sample data in {DATA}; generating it")
-        recover_sample.generate(DATA)
-    return json.loads(path.read_text())
+    have = DATA
+    DATA = recover_sample.ready(DATA)
+    if DATA != have:
+        print(f"   {have} is incomplete and read-only; using the sample written to {DATA}")
+    return json.loads((DATA / "manifest.json").read_text())
 
 
 def _feature_off(resp: httpx.Response) -> bool:
@@ -76,6 +78,70 @@ def _feature_message() -> None:
         "   as a platform administrator). Then re-run this seed. Nothing was changed apart from\n"
         "   the workspace, which a re-run reuses."
     )
+
+
+async def _policies(c: httpx.AsyncClient, payer_ids: dict[str, str]) -> bool:
+    """Each payer's policies from policies.json, found by payer and title before anything is made."""
+    have = await c.get("/recover/policies")
+    if have.status_code == 404:
+        return False
+    known = {(p["payer_id"], p["title"]): p for p in have.json()["policies"]}
+    for pol in json.loads((DATA / "policies.json").read_text()):
+        payer_id = payer_ids.get(pol["payer_key"])
+        if not payer_id:
+            continue
+        body = {k: pol[k] for k in ("title", "reference", "codes", "criteria", "excerpt",
+                                    "effective_from", "reviewed_on")}
+        if pol.get("source_url"):
+            body["source_url"] = pol["source_url"]
+        found = known.get((payer_id, pol["title"]))
+        if found:
+            r = await c.patch(f"/recover/policies/{found['id']}", json=body)
+            action = "reused, updated"
+        else:
+            r = await c.post("/recover/policies", json={**body, "payer_id": payer_id})
+            action = "created"
+        if r.status_code not in (200, 201):
+            print(f"   {pol['payer']}: {pol['title']}: {r.status_code} {r.text[:200]}")
+            continue
+        stale = "  (check again: last checked over a year ago)" if r.json().get("stale") else ""
+        print(f"   {pol['payer']:<32} {pol['reference']:<11} {pol['title']:<40} {action}{stale}")
+    return True
+
+
+async def _images(c: httpx.AsyncClient, manifest: dict, payer_ids: dict[str, str]) -> bool:
+    """Each sample image checked in order: the copy of bw_19.jpg is caught because bw_19.jpg
+    was checked first. The X-ray check keeps fingerprints, not pictures."""
+    have = await c.get("/recover/images", params={"limit": 500})
+    if have.status_code == 404:
+        return False
+    # Checked once per workspace: checked again, every one of them is an image already sent.
+    done = {i["file_name"] for i in have.json()["images"]}
+    if any(img["file"] in done for img in manifest.get("images", [])):
+        print("   the sample images were checked before; see Dental AI → X-ray check → Recent checks")
+        return True
+    by_name = {p["name"]: p["key"] for p in manifest["payers"]}
+    for img in manifest.get("images", []):
+        path = DATA / "images" / img["file"]
+        if not path.is_file():
+            print(f"   {img['file']}: missing (re-run services/recover_sample.py)")
+            continue
+        media = "image/png" if path.suffix == ".png" else "image/jpeg"
+        form = {"kind": img["kind"], "code": img["code"], "tooth": img["tooth"],
+                "claim_ref": img["claim_ref"], "service_date": img["service_date"],
+                "payer_id": payer_ids.get(by_name.get(img["payer"], ""), ""), "review": "false"}
+        r = await c.post("/recover/images/check", data=form,
+                         files={"file": (path.name, path.read_bytes(), media)})
+        if r.status_code == 404:
+            return False
+        if r.status_code != 201:
+            print(f"   {img['file']}: {r.status_code} {r.text[:200]}")
+            continue
+        got = r.json()
+        codes = {x["code"] for x in got["checks"]}
+        ok = got["verdict"] == img["expect"] and (not img["check"] or img["check"] in codes)
+        print(f"   {img['file']:<22} {got['verdict']:<6} {'as expected' if ok else 'expected ' + img['expect'] + ' ' + img['check']}")
+    return True
 
 
 async def main() -> int:
@@ -250,6 +316,16 @@ async def main() -> int:
         else:
             print("   differs from manifest.json: another import in this workspace, a changed tolerance,\n"
                   "   or a finding someone already worked. Seed into a fresh RECOVER_WORKSPACE to compare.")
+
+        # --- 6. payer policies (answered with the payer's own words) ---
+        print("\n6. Payer policies")
+        if not await _policies(c, payer_ids):
+            print("   this platform has no payer policies yet (an older Dental AI); skipped")
+
+        # --- 7. X-ray check: the sample images, as a billing coordinator would check them ---
+        print("\n7. X-ray check")
+        if not await _images(c, manifest, payer_ids):
+            print("   this platform has no X-ray check yet (an older Dental AI); skipped")
 
         print(f"\nDone. Workspace: {WORKSPACE_NAME}. Script: docs/DEMO-RECOVER.md")
         return 0
