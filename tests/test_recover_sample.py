@@ -56,8 +56,8 @@ def test_deterministic() -> None:
     first, _ = _generated()
     second = Path(tempfile.mkdtemp(prefix="recover-sample-"))
     recover_sample.generate(second)
-    names = sorted(p.name for p in first.iterdir())
-    assert names == sorted(p.name for p in second.iterdir())
+    names = sorted(str(p.relative_to(first)) for p in first.rglob("*") if p.is_file())
+    assert names == sorted(str(p.relative_to(second)) for p in second.rglob("*") if p.is_file())
     for name in names:
         assert (first / name).read_bytes() == (second / name).read_bytes(), name
 
@@ -237,6 +237,90 @@ def test_platform_engine_agrees(report=print) -> None:
     assert money == {"underpaid": e["underpaid_cents"], "denied": e["denied_cents"],
                      "reduced": e["reduced_cents"]}, money
     report(f"ok    the platform engine ({backend}) agrees on all {len(rows)} lines")
+
+
+# --- 4: payer policies and the X-ray check's images ------------------------------------------
+
+
+def test_every_clinical_denial_has_the_payers_policy() -> None:
+    import json
+
+    out, m = _generated()
+    policies = json.loads((out / "policies.json").read_text())
+    assert m["policies"]["count"] == len(policies)
+    have = {(p["payer"], code) for p in policies for code in p["codes"]}
+    for cs in m["cases"]:
+        if cs["expected_kind"] not in ("denied", "reduced"):
+            continue
+        for it in cs["items"]:
+            payer = next(pp["name"] for pp in m["payers"] if it["file"].startswith(pp["key"] + "_")
+                         or it["file"] == f"remit_{pp['key']}_paper_eobs.csv")
+            assert (payer, it["code"]) in have, (cs["case"], payer, it["code"])
+    refs = [p["reference"] for p in policies]
+    assert len(refs) == len(set(refs)), "references are unique"
+    assert m["policies"]["stale"] == ["Harborline Dental Plan: Periodontal scaling and root planing"]
+
+
+def test_sample_images_are_present_and_planted_on_real_claims() -> None:
+    out, m = _generated()
+    claims = {it["patient_control"] for cs in m["cases"] for it in cs["items"]}
+    assert len(m["images"]) == 6
+    for img in m["images"]:
+        assert (out / "images" / img["file"]).is_file(), img["file"]
+        assert img["claim_ref"] in claims, img
+    assert (out / "images" / "bw_19.jpg").read_bytes() == (out / "images" / "bw_19_copy.jpg").read_bytes()
+
+
+def test_platform_xray_check_agrees(report=print) -> None:
+    from datetime import date
+
+    backend = _backend()
+    try:
+        if backend is None:
+            raise ImportError
+        import PIL  # noqa: F401  the X-ray check reads pictures with Pillow
+
+        sys.path.insert(0, str(backend))
+        from app.recover import imaging
+    except ImportError:
+        report("SKIP  the platform's X-ray check was not found (or Pillow is missing)")
+        return
+    out, m = _generated()
+    prior: list[dict] = []
+    for img in m["images"]:
+        got = imaging.check((out / "images" / img["file"]).read_bytes(), kind=img["kind"], code=img["code"],
+                            tooth=img["tooth"], claim_ref=img["claim_ref"],
+                            service_date=date.fromisoformat(img["service_date"]), prior=prior)
+        codes = {c["code"] for c in got["checks"]}
+        assert got["verdict"] == img["expect"], (img["file"], got["verdict"], codes)
+        assert not img["check"] or img["check"] in codes, (img["file"], codes)
+        prior.append({"id": img["file"], "sha256": got["sha256"], "dhash": got["dhash"],
+                      "claim_ref": img["claim_ref"], "tooth": img["tooth"], "created_at": ""})
+    report(f"ok    the platform's X-ray check agrees on all {len(m['images'])} sample images")
+
+
+def test_guide_page() -> None:
+    try:
+        from fastapi.testclient import TestClient
+    except ImportError:
+        print("SKIP  FastAPI is not installed")
+        return
+    from services import recover_api
+
+    out, _ = _generated()
+    old = recover_sample.OUT
+    recover_api.S.OUT = out
+    try:
+        c = TestClient(recover_api.app)
+        page = c.get("/guide").text
+        for want in ("Bright Smile Dental", "Payer policies", "check again", "bw_19_copy.jpg", "$7,390.44"):
+            assert want in page, want
+        assert c.get("/images/bw_19.jpg").headers["content-type"] == "image/jpeg"
+        assert c.get("/files/policies.json").status_code == 200
+        assert c.get("/files/..%2Fmanifest.json").status_code == 404
+        assert c.get("/images/secret.jpg").status_code == 404
+    finally:
+        recover_api.S.OUT = old
 
 
 def main() -> int:

@@ -11,6 +11,8 @@ RUN pip install --no-cache-dir --upgrade pip \
 COPY services ./services
 COPY skills ./skills
 COPY seeds ./seeds
+# The Dental AI sample's claim images (services/recover_images.py).
+COPY fixtures ./fixtures
 COPY mcp_server.py ./
 
 EXPOSE 8304
