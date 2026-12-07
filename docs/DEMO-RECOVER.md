@@ -32,6 +32,15 @@ platform administrator turns it on under **Administration → Features →** the
 demo organisation **→ Dental AI: On**, and then you re-run the seed. Do not work
 around this before a client demo. The switch is part of what you are selling.
 
+The seed signs in as `demo@example.com`. Where that account does not exist or
+has another password (a production box), sign in as yourself and the workspace
+lands in your own organisation, named for the client:
+
+```bash
+docker compose exec -e DEMO_HOST=mcp-tools -e SEED_EMAIL=you@example.com -e SEED_PASSWORD='…' \
+  -e RECOVER_WORKSPACE="Dental AI — Client name demo" mcp-tools python seeds/recover.py
+```
+
 The seed also marks the workspace **test data only** (Dental AI → Settings →
 Compliance): every patient in it is made up, so no BAA is needed. That card is worth
 showing a buyer. In a real practice's workspace nothing with patient information can be

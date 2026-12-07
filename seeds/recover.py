@@ -22,6 +22,9 @@ stops and says so; turning it on is a platform administrator's decision.
 
     PLATFORM_API_URL     the platform being seeded (default http://127.0.0.1:8000/api/v1)
     RECOVER_WORKSPACE    the workspace name (default "Recover — Bright Smile Dental")
+    SEED_EMAIL           who signs in (default demo@example.com); the workspace is
+    SEED_PASSWORD        created in that account's organisation, so a client demo can
+                         be built under your own login, named for the client
 """
 
 from __future__ import annotations
@@ -40,7 +43,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 API = os.environ.get("PLATFORM_API_URL", "http://127.0.0.1:8000/api/v1")
 WORKSPACE_NAME = os.environ.get("RECOVER_WORKSPACE", "Recover — Bright Smile Dental")
 DATA = Path(__file__).resolve().parents[1] / "data" / "recover"
-DEMO_EMAIL, DEMO_PASSWORD = "demo@example.com", "demo-password-1234"
+DEMO_EMAIL = os.environ.get("SEED_EMAIL", "demo@example.com")
+DEMO_PASSWORD = os.environ.get("SEED_PASSWORD", "demo-password-1234")
 
 
 def _usd(cents: int | None) -> str:
@@ -150,8 +154,9 @@ async def main() -> int:
         login = await c.post("/auth/login", json={
             "email": DEMO_EMAIL, "password": DEMO_PASSWORD})
         if login.status_code != 200:
-            print(f"Could not log in as {DEMO_EMAIL}.")
-            print("Create it first, from the platform repository:")
+            print(f"Could not log in as {DEMO_EMAIL} ({login.status_code}).")
+            print("Sign in as yourself instead: SEED_EMAIL=you@example.com SEED_PASSWORD=... ,")
+            print("or create the demo account from the platform repository:")
             print("  docker compose -f docker-compose.prod.yml exec api python scripts/seed.py")
             return 1
         auth = login.json()
