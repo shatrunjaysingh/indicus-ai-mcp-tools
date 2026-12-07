@@ -99,7 +99,9 @@ mcp: MCPServer = MCPServer(
         "company) for the chat bot's data connectors; lender, insurer, clinic "
         "crm and hiring tools are sample businesses (loans, KYC, new customers "
         "and verification; policy renewals; appointments; leads/tickets/feedback; "
-        "applicants and interviews) for the agent catalog."
+        "applicants and interviews) for the agent catalog. Recover tools are "
+        "Dental AI's sample dental practice: claims, remittances, payers and fee "
+        "schedules, the payers' clinical policies and sample claim images."
     ),
 )
 
@@ -235,7 +237,7 @@ def datasets() -> HTMLResponse:
 li{margin:.8rem 0}a{color:#2856c6}</style></head><body><h1>IndicusAI demo data</h1>
 <p>The invented businesses the ready-made agents read by default. Read-only; no real people or companies.</p><ul>
 <li><b>CyberSecurity</b>: Sahyog Finance, a fictional NBFC's security estate — <a href="/cyber/guide">test-data guide</a> · <a href="/cyber/docs">API reference</a></li>
-<li><b>Dental AI</b>: Bright Smile Dental, a fictional dental group — remittances with planted underpayments and denials, payer policies, and claim images for the X-ray check — <a href="/recover/guide">test-data guide</a></li>
+<li><b>Dental AI</b>: Bright Smile Dental, a fictional dental group — remittances with planted underpayments and denials, payer policies, and claim images for the X-ray check — <a href="/recover/guide">test-data guide</a> · <a href="/recover/docs">API reference</a></li>
 <li><b>DISCOM</b>: an electricity distribution company's consumers, billing, metering, theft and complaints — <a href="/discom/docs">API reference</a></li>
 </ul></body></html>""")
 

@@ -7,20 +7,34 @@ own clinical policies, and six claim images for the X-ray check. A prospect or a
 tester downloads the files here and loads them into Dental AI, or reads what each
 one should produce. Nothing here is real and nothing here changes anything.
 
-    GET /recover/guide            the test-data guide, for people
-    GET /recover/manifest.json    every file, every planted problem and what Dental AI should find
-    GET /recover/files/{name}     a remittance (835 or spreadsheet), a fee schedule, policies.json
-    GET /recover/images/{name}    a sample claim image
+For people: /recover/guide (the test-data guide) and /recover/docs (this API).
+For agents: every route below with an operation_id is also an MCP tool on this
+server, named recover_{operationId} (recover_listClaims, recover_getClaim…).
+These read the *sample* practice; the platform's own Dental AI tools
+(recover_summary, recover_payer_policies…) read a workspace's live findings.
+
+    GET /recover/practice                  the practice, its totals, what Dental AI should find
+    GET /recover/payers                    payers, contracts, remittance channel
+    GET /recover/payers/{key}/fee-schedule contracted fee per CDT code
+    GET /recover/claims                    claims, filtered by payer, code, problem, status
+    GET /recover/claims/{claim}            one claim's lines, adjustments, remarks, expected finding
+    GET /recover/problems                  the planted problems and their expected amounts
+    GET /recover/policies                  each payer's clinical policies, by payer or code
+    GET /recover/images                    sample images and the X-ray check result each should get
+    GET /recover/remittances               the remittance files and where to download them
+
+Downloads (not tools): /recover/manifest.json, /recover/files/{name}, /recover/images/{name}.
 """
 
 from __future__ import annotations
 
+import functools
 import json
 import threading
 from html import escape as e
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 try:
@@ -28,7 +42,9 @@ try:
 except ImportError:  # run from services/ as a script directory
     import recover_sample as S
 
-app = FastAPI(title="Bright Smile Dental: Dental AI sample practice (demo)", description=__doc__, version="1.0.0")
+app = FastAPI(title="Dental AI sample practice: Bright Smile Dental (demo)", description=__doc__, version="1.0.0",
+              openapi_tags=[{"name": "Practice"}, {"name": "Claims and remittances"},
+                            {"name": "Payer policies"}, {"name": "X-ray check"}])
 
 _lock = threading.Lock()
 
@@ -71,6 +87,155 @@ def get_file(name: str) -> FileResponse:
 def get_image(name: str) -> FileResponse:
     m = manifest()
     return _file(folder() / "images", name, {i["file"] for i in m.get("images", [])})
+
+
+# --- the API (each route with an operation_id is also an MCP tool) -------------------------------
+
+STATUS = {"1": "paid", "4": "denied"}
+
+
+@functools.lru_cache(maxsize=1)
+def _practice() -> tuple[list, dict]:
+    """Every claim of the sample, built in memory (deterministic), with its remittance file."""
+    pr = S.build(S.DEFAULT_END)
+    for cl in pr.claims:
+        payer = S.PAYERS[cl.payer]
+        cl.file = (f"remit_{cl.payer}_paper_eobs.csv" if payer.channel == "paper"
+                   else f"{cl.payer}_{cl.pay_date:%Y-%m-%d}.835")
+    return pr.claims, {cl.pcn: cl for cl in pr.claims}
+
+
+def _payer_key(payer: str) -> str:
+    """A payer by key (summit), payer code (SCD01) or any part of its name."""
+    want = payer.strip().lower()
+    for key, p in S.PAYERS.items():
+        if want in (key, p.code.lower()) or want in p.name.lower():
+            return key
+    raise HTTPException(404, f"No payer {payer!r}. Payers: {', '.join(S.PAYERS)}.")
+
+
+def _line(ln, i: int) -> dict:
+    return {
+        "line": i, "code": ln.code, "billed_cents": ln.billed, "allowed_cents": ln.allowed,
+        "paid_cents": ln.paid, "patient_share_cents": ln.patient_share,
+        "adjustments": [{"group": g, "reason": rc, "amount_cents": a} for g, rc, a in ln.adjustments],
+        "remarks": ln.remarks, "expected_finding": ln.expected_kind,
+        "expected_recoverable_cents": ln.expected_cents, "planted_problem": ln.case or None,
+        **({"note": ln.note} if ln.note else {}),
+    }
+
+
+def _claim_head(cl) -> dict:
+    return {
+        "claim": cl.pcn, "payer_claim": cl.payer_claim, "payer": S.PAYERS[cl.payer].name,
+        "payer_key": cl.payer, "patient": f"{cl.patient.first} {cl.patient.last}",
+        "member_id": cl.patient.member_id, "location": cl.location, "provider": cl.provider,
+        "service_date": cl.dos.isoformat(), "paid_date": cl.pay_date.isoformat(),
+        "status": STATUS.get(cl.status, cl.status), "codes": [ln.code for ln in cl.lines],
+        "billed_cents": cl.billed, "paid_cents": cl.paid,
+        "problems": sorted({ln.case for ln in cl.lines if ln.case}), "remittance_file": cl.file,
+    }
+
+
+@app.get("/practice", operation_id="getPractice", tags=["Practice"],
+         summary="The sample practice, its 90 days in totals, and what Dental AI should find")
+def get_practice() -> dict:
+    """Bright Smile Dental (fictional): offices, providers, service dates, claim and line
+    counts, billed and paid, and the recoverable amounts Dental AI's leak audit should report."""
+    m = manifest()
+    return {"about": m["about"], "practice": m["practice"], "service_dates": m["service_dates"],
+            "totals": m["totals"], "expected_findings": m["expected_findings"]}
+
+
+@app.get("/payers", operation_id="listPayers", tags=["Practice"],
+         summary="Payers, their contracts, appeal windows and how they send remittances")
+def list_payers() -> dict:
+    """Five fictional payers. Four have a contract and a fee schedule; Copperleaf has none,
+    so its lines should be held by Dental AI until a contract is added."""
+    return {"payers": manifest()["payers"]}
+
+
+@app.get("/payers/{payer}/fee-schedule", operation_id="getFeeSchedule", tags=["Practice"],
+         summary="A payer's contracted fee per CDT code, with the practice's own charge")
+def get_fee_schedule(payer: str) -> dict:
+    """`payer` is a key (summit), a payer code (SCD01) or part of the name."""
+    key = _payer_key(payer)
+    if key not in S.CONTRACTED:
+        raise HTTPException(404, f"{S.PAYERS[key].name} has no contract or fee schedule on file.")
+    rows = [{"code": code, "contracted_cents": S.fee(key, code), "billed_cents": S.c(S.BILLED[code])}
+            for code in S.FEES]
+    return {"payer": S.PAYERS[key].name, "contract": S.PAYERS[key].contract, "fees": rows}
+
+
+@app.get("/claims", operation_id="listClaims", tags=["Claims and remittances"],
+         summary="Claims, filtered by payer, procedure code, planted problem or status")
+def list_claims(payer: str | None = None, code: str | None = None,
+                problem: str | None = Query(None, description="A planted problem, e.g. srp_attachment"),
+                status: str | None = Query(None, description="paid or denied"),
+                limit: int = Query(50, ge=1, le=500)) -> dict:
+    """Newest service date first. Each claim lists its codes, totals, any planted problem
+    and the remittance file it arrived in. Use getClaim for its lines."""
+    claims, _ = _practice()
+    key = _payer_key(payer) if payer else None
+    out = [cl for cl in claims
+           if (not key or cl.payer == key)
+           and (not code or any(ln.code == code.strip().upper() for ln in cl.lines))
+           and (not problem or any(ln.case == problem for ln in cl.lines))
+           and (not status or STATUS.get(cl.status) == status)]
+    out.sort(key=lambda cl: (cl.dos, cl.pcn), reverse=True)
+    return {"count": len(out), "claims": [_claim_head(cl) for cl in out[:limit]]}
+
+
+@app.get("/claims/{claim}", operation_id="getClaim", tags=["Claims and remittances"],
+         summary="One claim: every line with its adjustments, remarks and expected finding")
+def get_claim(claim: str) -> dict:
+    """`claim` is the practice's claim number (BSDEL00222) or the payer's (SCD2631700221)."""
+    _, by_pcn = _practice()
+    want = claim.strip().upper()
+    cl = by_pcn.get(want) or next((c for c in by_pcn.values() if c.payer_claim.upper() == want), None)
+    if cl is None:
+        raise HTTPException(404, f"No claim {claim!r}.")
+    return {**_claim_head(cl), "lines": [_line(ln, i) for i, ln in enumerate(cl.lines, start=1)]}
+
+
+@app.get("/problems", operation_id="listPlantedProblems", tags=["Claims and remittances"],
+         summary="The problems planted in the remittances and what Dental AI should find for each")
+def list_planted_problems() -> dict:
+    """Each problem with its payers, the finding kind, the number of lines and claims, and
+    the expected amount. getClaim on any listed claim shows the lines."""
+    cases = [{k: v for k, v in cs.items() if k != "items"}
+             | {"claims_affected": sorted({i["patient_control"] for i in cs["items"]})}
+             for cs in manifest()["cases"]]
+    return {"problems": cases}
+
+
+@app.get("/policies", operation_id="listPayerPolicies", tags=["Payer policies"],
+         summary="Each payer's own clinical policy, by payer or procedure code")
+def list_payer_policies(payer: str | None = None, code: str | None = None) -> dict:
+    """The policy's exact words, the codes it covers, its criteria, effective date and when it
+    was last checked. Invented for these invented payers. One is over a year past its check."""
+    pols = json.loads((folder() / "policies.json").read_text())
+    key = _payer_key(payer) if payer else None
+    want = code.strip().upper() if code else None
+    stale = set(manifest()["policies"]["stale"])
+    out = [{**p, "stale": f"{p['payer']}: {p['title']}" in stale} for p in pols
+           if (not key or p["payer_key"] == key) and (not want or want in p["codes"])]
+    return {"count": len(out), "policies": out}
+
+
+@app.get("/images", operation_id="listSampleImages", tags=["X-ray check"],
+         summary="Sample claim images and the X-ray check result each should get")
+def list_sample_images() -> dict:
+    """Six synthetic images (not anyone's teeth), in the order to check them, each with the
+    claim, code, tooth and date of service to enter and the verdict Dental AI should give."""
+    return {"images": [{**i, "download": f"/recover/images/{i['file']}"} for i in manifest()["images"]]}
+
+
+@app.get("/remittances", operation_id="listRemittanceFiles", tags=["Claims and remittances"],
+         summary="The remittance files (X12 835 and a paper-EOB spreadsheet) and their totals")
+def list_remittance_files() -> dict:
+    """Each file with its payer, claim count and amount paid, and where to download it."""
+    return {"files": [{**f, "download": f"/recover/files/{f['file']}"} for f in manifest()["files"]]}
 
 
 def _usd(cents: int | None) -> str:
@@ -120,7 +285,7 @@ code{{font-size:.85em;background:#f3f4f7;padding:1px 4px;border-radius:3px}}a{{c
 .r{{text-align:right;white-space:nowrap}}.m{{color:#5b6370;font-size:.85rem}}.q{{color:#3b4252;font-style:italic;font-size:.9rem}}.w{{color:#a15c00;font-size:.8rem}}
 img{{width:120px;height:90px;object-fit:cover;border-radius:4px;background:#111}}b.ready{{color:#1f7a3f}}b.fix{{color:#a15c00}}b.risk{{color:#b3261e}}
 .files code{{display:inline-block;margin:2px 0}}ol li{{margin:.3rem 0}}.wrap{{overflow-x:auto}}</style></head><body>
-<p><a href="../datasets">← All demo data</a></p>
+<p><a href="../datasets">← All demo data</a> · <a href="docs">API reference</a></p>
 <h1>Dental AI test data: Bright Smile Dental</h1>
 <p>{e(p['name'])} is a fictional dental group with two offices ({e(' and '.join(p['locations']))}) and three dentists, billing five fictional payers.
 Service dates {e(m['service_dates']['from'])} to {e(m['service_dates']['to'])}: {t['claims']} claims, {t['lines']} procedure lines, billed {_usd(t['billed_cents'])}, paid {_usd(t['paid_cents'])}.
@@ -153,6 +318,7 @@ One is more than a year past its last check, to show <i>check again</i>.</p>
 <li>Enter the payer policies, then in the Work queue draft an appeal for an SRP denial: the letter quotes the payer's policy CP-112.</li>
 <li>Run the six images through the X-ray check.</li>
 </ol>
+<p>Agents can read all of this too: every lookup in the <a href="docs">API reference</a> is also an MCP tool on this server (<code>recover_listClaims</code>, <code>recover_getClaim</code>, <code>recover_listPayerPolicies</code>…).</p>
 <p class=m>On a platform deployment the seed does all of this in one go: <code>python seeds/recover.py</code> (indicus-ai-mcp-tools), as demo@example.com.</p>
 </body></html>"""
     return HTMLResponse(page)

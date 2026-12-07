@@ -323,6 +323,33 @@ def test_guide_page() -> None:
         recover_api.S.OUT = old
 
 
+def test_api_agrees_with_the_manifest() -> None:
+    try:
+        from fastapi.testclient import TestClient
+    except ImportError:
+        print("SKIP  FastAPI is not installed")
+        return
+    from services import recover_api
+
+    out, m = _generated()
+    old = recover_sample.OUT
+    recover_api.S.OUT = out
+    try:
+        c = TestClient(recover_api.app)
+        assert c.get("/claims", params={"limit": 500}).json()["count"] == m["totals"]["claims"]
+        for cs in m["cases"]:
+            for it in cs["items"]:
+                claim = c.get(f"/claims/{it['patient_control']}").json()
+                ln = claim["lines"][it["line"] - 1]
+                assert claim["remittance_file"] == it["file"], it
+                assert (ln["code"], ln["expected_finding"], ln["expected_recoverable_cents"]) == (
+                    it["code"], it["expected_kind"], it["expected_cents"]), it
+        ops = {o["operationId"] for p in c.get("/openapi.json").json()["paths"].values() for o in p.values()}
+        assert {"listClaims", "getClaim", "listPayerPolicies", "listSampleImages"} <= ops
+    finally:
+        recover_api.S.OUT = old
+
+
 def main() -> int:
     failed = 0
     for name, fn in sorted((n, f) for n, f in globals().items() if n.startswith("test_") and callable(f)):
