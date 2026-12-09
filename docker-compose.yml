@@ -84,6 +84,28 @@ services:
       INDICUS_API: ${INDICUS_API:-https://indicus-ai.com/api/v1}
     networks: [platform]
 
+  # A demo clearinghouse: an SFTP server with the sample practice's remittances in
+  # its outbound folder, the way Office Ally (and most clearinghouses) deliver
+  # 835s. Dental AI → Settings → Clearinghouse → SFTP folder: host
+  # demo-clearinghouse, user practice, the password below, folder /outbound.
+  # Reached by name on the shared network; nothing is published. The files are
+  # generated once into ./state/recover-sftp:
+  #
+  #   docker compose exec mcp-tools python services/recover_sample.py --out /app/state/recover-sftp
+  #   docker compose up -d demo-clearinghouse
+  #
+  # The platform must allow the host: Settings → Deployment →
+  # egress_private_hosts = mcp-tools,demo-clearinghouse.
+  demo-clearinghouse:
+    image: atmoz/sftp:alpine
+    container_name: demo-clearinghouse
+    restart: unless-stopped
+    # user:password:uid:gid:folder — the folder is created under the user's home.
+    command: ["practice:${DEMO_SFTP_PASSWORD:-bright-smile-835}:1001:1001:outbound"]
+    volumes:
+      - ./state/recover-sftp:/home/practice/outbound
+    networks: [platform]
+
 networks:
   platform:
     name: ${PLATFORM_NETWORK:-indicusai_default}
