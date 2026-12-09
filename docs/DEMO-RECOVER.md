@@ -259,6 +259,41 @@ write-offs and PR-1/2/3 patient shares.
 | Explain / AI buttons answer with an error | No model key in this workspace | *"That is the AI part being optional."* Carry on with the plain letter. |
 | Deadlines show as passed | Data is older than the payers' appeal windows | Regenerate with today's dates (below) into a fresh workspace. |
 
+## The clearinghouse connection, tested against a demo clearinghouse
+
+Dental AI → Settings → Clearinghouse pulls remittances from the practice's clearinghouse
+by itself. To show it (or test it) without a real clearinghouse, `docker-compose.yml`
+has `demo-clearinghouse`: an SFTP server with the sample practice's 42 remittance files
+in its outbound folder, delivered the way Office Ally and most clearinghouses deliver
+835s.
+
+```bash
+cd ~/indicus-ai-mcp-tools
+docker compose exec mcp-tools python services/recover_sample.py --out /app/state/recover-sftp
+sudo chmod -R a+rX state/recover-sftp
+docker compose up -d demo-clearinghouse
+```
+
+Then, once (a platform administrator): Settings → Deployment → `egress_private_hosts` =
+`mcp-tools,demo-clearinghouse`, so the platform may reach a host on its own network.
+
+In a **test-data-only** workspace with the four contracts and fee schedules loaded (or an
+empty one, to watch lines be held): Dental AI → Settings → Clearinghouse →
+
+| Field | Value |
+|---|---|
+| Clearinghouse | SFTP folder |
+| Host | `demo-clearinghouse` |
+| Port | 22 |
+| User name | `practice` |
+| Password | `bright-smile-835` (or `DEMO_SFTP_PASSWORD` in `.env`) |
+| Folder | `/outbound` |
+| NPIs | `1999999901` (the sample practice's; leave empty to take everything) |
+
+*Save clearinghouse* → *Check connection* (the server's key is pinned) → *Pull now*: 42
+remittances taken, the Work queue fills. *Pull now* again: 0 taken, 42 already in. From
+then on it pulls every six hours by itself, and Imports shows source *clearinghouse*.
+
 ## Fresh dates for a later demo
 
 The sample counts back from its last payment date. For a demo months from now:
