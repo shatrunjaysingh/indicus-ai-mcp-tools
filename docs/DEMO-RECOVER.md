@@ -288,6 +288,7 @@ empty one, to watch lines be held): Dental AI → Settings → Clearinghouse →
 | User name | `practice` |
 | Password | `bright-smile-835` (or `DEMO_SFTP_PASSWORD` in `.env`) |
 | Folder | `/outbound` |
+| File names | `*.835, remit_*.csv` — the folder also holds the fee-schedule CSVs, which are not remittances |
 | NPIs | `1999999901` (the sample practice's; leave empty to take everything) |
 
 *Save clearinghouse* → *Check connection* (the server's key is pinned) → *Pull now*: 42
