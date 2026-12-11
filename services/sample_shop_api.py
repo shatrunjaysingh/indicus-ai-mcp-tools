@@ -24,6 +24,15 @@ confirmation" (GET /orders/cod-pending, POST /orders/{id}/confirm); a failed
 delivery is "Delivery failed" with ndr_reason and attempt_count (GET
 /orders/ndr, POST /orders/{id}/delivery to reattempt); GET
 /orders/{id}/tracking and /orders/{id}/refund.
+
+Delivery partners (riders), for the help line's "customer is not answering"
+flow: a store's out-for-delivery orders are assigned to a partner; the partner
+is found by the mobile they ring from (GET /delivery-partners?phone=), their
+deliveries listed (GET /delivery-partners/{id}/deliveries), a failed attempt
+recorded (POST /orders/{id}/attempt), and an order out for delivery may be
+cancelled (returned to the seller) when the customer cannot be reached. The
+demo partner's mobile is DEMO_PARTNER_PHONE; the customer on their first
+delivery is DEMO_CUSTOMER_PHONE, so real phones can play both parts.
 """
 
 from __future__ import annotations
@@ -54,6 +63,21 @@ class Reattempt(BaseModel):
     reattempt_date: str | None = Field(default=None, description="YYYY-MM-DD, today or later; blank: tomorrow")
     landmark: str | None = Field(default=None, max_length=200)
 RETURNABLE = {"Delivered"}
+#: An order already with the courier can still be cancelled: it returns to the
+#: seller instead of being delivered (the customer unreachable, refused it…).
+COURIER_CANCELLABLE = {"Out for delivery", "Delivery failed", "Reattempt scheduled"}
+#: The delivery partner who rings the help line in the demo, and the customer
+#: on the first of their deliveries. Real mobiles go in .env (docker-compose
+#: passes them); the placeholders are in the platform's test range.
+DEMO_PARTNER_PHONE = clean_phone(os.environ.get("DEMO_PARTNER_PHONE") or "") or "+919000000777"
+DEMO_CUSTOMER_PHONE = clean_phone(os.environ.get("DEMO_CUSTOMER_PHONE") or "")
+ATTEMPT_OUTCOMES = ("customer_unreachable", "address_not_found", "refused", "delivered")
+
+
+class Attempt(BaseModel):
+    outcome: str = Field(description="customer_unreachable, address_not_found, refused or delivered",
+                         examples=["customer_unreachable"])
+    note: str = Field(default="", max_length=500, description="What happened, in the partner's words")
 
 
 class Reason(BaseModel):
@@ -107,9 +131,11 @@ def store_app(
     slug: str = "",
     id_prefix: str = "C",
     original: Callable[[], tuple[dict[str, dict], dict[str, dict]]] | None = None,
+    partners: dict[str, dict] | None = None,
 ) -> FastAPI:
     """One store's order API over its own customers and orders (changed in
-    place, and saved when the store has a slug)."""
+    place, and saved when the store has a slug). `partners` are its delivery
+    partners; each is kept assigned to three of the store's deliveries."""
     app = FastAPI(title=title, description=__doc__, version="1.0.0", dependencies=[Depends(require_key)])
     state = STATE_DIR / f"{slug}.json" if slug else None
     if state is not None and state.exists():
@@ -120,6 +146,8 @@ def store_app(
         except (ValueError, KeyError) as exc:
             logger.warning("%s: saved test data unreadable, using the original: %s", slug, exc)
     by_phone = {c["phone"]: cid for cid, c in customers.items()}
+    partners = partners or {}
+    partner_by_phone = {p["phone"]: pid for pid, p in partners.items()}
 
     def _save() -> None:
         if state is None:
@@ -154,6 +182,46 @@ def store_app(
         if o is None:
             raise HTTPException(404, f"No order {order_id}.")
         return o
+
+    def _deliveries(pid: str) -> list[dict]:
+        """The partner's deliveries still in hand, nearest expected date first."""
+        mine = [o for o in orders.values()
+                if o.get("delivery_partner") == pid and o["status"] not in ("Delivered", "Cancelled", "Return requested")]
+        return sorted(mine, key=lambda o: (o.get("expected_on") or "", o["order_id"]))
+
+    def _ensure_deliveries() -> None:
+        """Every partner holds three deliveries: orders already out for delivery
+        first, then shipped ones brought forward. The first delivery's customer
+        is the demo customer when DEMO_CUSTOMER_PHONE is set. Runs on start, on
+        saved state from before partners existed, and after a reset."""
+        changed = False
+        for pid, p in partners.items():
+            have = _deliveries(pid)
+            if len(have) >= 3:
+                continue
+            taken = {o["order_id"] for o in have}
+            pool = [o for o in sorted(orders.values(), key=lambda o: o["order_id"])
+                    if o["order_id"] not in taken and not o.get("delivery_partner")
+                    and o["status"] in ("Out for delivery", "Shipped")]
+            pool.sort(key=lambda o: o["status"] != "Out for delivery")
+            for o in pool[: 3 - len(have)]:
+                o.update(delivery_partner=pid, status="Out for delivery", expected_on=day(0),
+                         status_detail=f"With {p['name']}, out for delivery today")
+                if not str(o.get("delivery_address") or "").strip() or o["delivery_address"].startswith("Pincode"):
+                    o["delivery_address"] = f"House 12, Main Road, pincode {o['pincode']}"
+                have.append(o)
+                changed = True
+            if p.get("demo_customer") and have:
+                first = have[0]
+                if first["phone"] != p["demo_customer"]:
+                    cid = _customer(p["demo_customer"], None, first.get("pincode"))
+                    first.update(customer_id=cid, phone=customers[cid]["phone"])
+                    customers[cid]["name"] = first.get("customer_name") or customers[cid]["name"]
+                    changed = True
+        if changed:
+            _save()
+
+    _ensure_deliveries()
 
     @app.get("/customers", operation_id="findCustomer", summary="Find a customer by mobile number")
     def find_customer(phone: str = Query(description="The customer's mobile, any format")) -> dict:
@@ -204,13 +272,77 @@ def store_app(
                 for o in orders.values() if o["status"] == "Delivery failed"]
         return {"count": len(rows), "shipments": rows}
 
+    # --- delivery partners (riders) --------------------------------------------------
+
+    @app.get(
+        "/delivery-partners", operation_id="findDeliveryPartner", tags=["Deliveries"],
+        summary="The delivery partner (rider) with this mobile, and how many deliveries they hold today",
+    )
+    def find_partner(phone: str = Query(description="The partner's mobile, any format")) -> dict:
+        pid = partner_by_phone.get(clean_phone(phone))
+        if pid is None:
+            raise HTTPException(404, "No delivery partner with that mobile.")
+        return {**partners[pid], "deliveries_in_hand": len(_deliveries(pid))}
+
+    @app.get(
+        "/delivery-partners/{partner_id}/deliveries", operation_id="listPartnerDeliveries", tags=["Deliveries"],
+        summary="A delivery partner's deliveries still in hand: order, customer, mobile, address, amount to collect",
+    )
+    def partner_deliveries(partner_id: str) -> dict:
+        pid = partner_id.strip().upper()
+        if pid not in partners:
+            raise HTTPException(404, f"No delivery partner {partner_id}.")
+        rows = [{"order_id": o["order_id"], "customer_name": o.get("customer_name"), "mobile": o["phone"],
+                 "delivery_address": o.get("delivery_address"), "items": o["items"],
+                 "payment_mode": o.get("payment_mode", "Prepaid"),
+                 "to_collect": o.get("amount") if o.get("payment_mode") == "COD" else 0,
+                 "status": o["status"], "expected_on": o.get("expected_on"),
+                 "attempt_count": o.get("attempt_count", 0)}
+                for o in _deliveries(pid)]
+        return {"partner": partners[pid], "count": len(rows), "deliveries": rows}
+
+    @app.post(
+        "/orders/{order_id}/attempt", operation_id="recordDeliveryAttempt", tags=["Deliveries"],
+        summary="Record a delivery attempt: the customer unreachable, address not found, refused, or delivered",
+    )
+    def record_attempt(order_id: str, body: Attempt) -> dict:
+        o = _get(order_id)
+        if o["status"] not in ("Out for delivery", "Reattempt scheduled", "Delivery failed"):
+            raise HTTPException(409, f"Order {o['order_id']} is {o['status']}; it is not out for delivery.")
+        outcome = body.outcome.strip().lower()
+        if outcome not in ATTEMPT_OUTCOMES:
+            raise HTTPException(422, f"outcome must be one of {', '.join(ATTEMPT_OUTCOMES)}.")
+        o["attempt_count"] = int(o.get("attempt_count") or 0) + 1
+        o["last_attempt_on"] = day(0)
+        if outcome == "delivered":
+            o.update(status="Delivered", delivered_on=day(0), status_detail="Delivered by the partner")
+            message = f"Order {o['order_id']} is delivered."
+        else:
+            reason = {"customer_unreachable": "Customer not reachable", "address_not_found": "Address not found",
+                      "refused": "Refused by the customer"}[outcome]
+            o.update(status="Delivery failed", ndr_reason=reason,
+                     status_detail=f"{reason}" + (f": {body.note.strip()}" if body.note.strip() else ""))
+            message = (f"Attempt {o['attempt_count']} on {o['order_id']} recorded: {reason.lower()}. "
+                       "The order can be reattempted or cancelled.")
+        _save()
+        return {"message": message, "order": o}
+
     @app.get("/orders/{order_id}", operation_id="getOrder", summary="One order")
     def get_order(order_id: str) -> dict:
         return _get(order_id)
 
-    @app.post("/orders/{order_id}/cancel", operation_id="cancelOrder", summary="Cancel an order before it ships")
+    @app.post(
+        "/orders/{order_id}/cancel", operation_id="cancelOrder",
+        summary="Cancel an order: before it ships, or while out for delivery (it then returns to the seller)",
+    )
     def cancel_order(order_id: str, body: Reason) -> dict:
         o = _get(order_id)
+        if o["status"] in COURIER_CANCELLABLE:
+            o.update(status="Cancelled", cancelled_at=now_iso(), cancel_reason=body.reason,
+                     status_detail="Cancelled on the way; returning to the seller")
+            _save()
+            refund = " The refund reaches the customer in 5 to 7 working days." if o.get("payment_mode") != "COD" else ""
+            return {"message": f"Order {o['order_id']} is cancelled and returns to the seller.{refund}", "order": o}
         if o["status"] not in CANCELLABLE:
             raise HTTPException(409, f"Order {o['order_id']} is {o['status']} and can no longer be cancelled.")
         o.update(status="Cancelled", cancelled_at=now_iso(), cancel_reason=body.reason)
@@ -380,6 +512,7 @@ def store_app(
         by_phone.clear(), by_phone.update({c["phone"]: cid for cid, c in customers.items()})
         if state is not None and state.exists():
             state.unlink()
+        _ensure_deliveries()
         return {"message": "Back to the original data.", "orders": len(orders)}
 
     return app
@@ -504,6 +637,15 @@ def _miso() -> tuple[dict[str, dict], dict[str, dict]]:
 
 
 MISO_CUSTOMERS, MISO_ORDERS = _miso()
+#: Miso's delivery partner for the help-line demo (DEMO_PARTNER_PHONE rings the
+#: line; DEMO_CUSTOMER_PHONE is the customer on their first delivery).
+MISO_PARTNERS = {
+    "MS-P001": {
+        "partner_id": "MS-P001", "name": "Ravi Kumar", "phone": DEMO_PARTNER_PHONE, "hub": "Ranchi hub",
+        "vehicle": "Two-wheeler JH01 AB 4321", "demo_customer": DEMO_CUSTOMER_PHONE,
+    },
+}
 miso_app = store_app(
-    "Miso order system (sample client)", MISO_CUSTOMERS, MISO_ORDERS, slug="miso", id_prefix="MS-C", original=_miso
+    "Miso order system (sample client)", MISO_CUSTOMERS, MISO_ORDERS, slug="miso", id_prefix="MS-C", original=_miso,
+    partners=MISO_PARTNERS,
 )
