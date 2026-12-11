@@ -76,6 +76,15 @@ DEMO_CUSTOMER_PHONE = clean_phone(os.environ.get("DEMO_CUSTOMER_PHONE") or "")
 ATTEMPT_OUTCOMES = ("customer_unreachable", "address_not_found", "refused", "delivered")
 
 
+class PartnerEdit(BaseModel):
+    """Test data: the partner's own mobile, and the customer mobile their first
+    delivery goes to — so two real phones can play the demo."""
+    phone: str | None = Field(default=None, examples=["+919876543210"], description="The partner's mobile (rings the help line)")
+    name: str | None = Field(default=None, max_length=80)
+    customer_phone: str | None = Field(default=None, examples=["+919123456789"],
+                                       description="The customer mobile the partner's first delivery is moved to; blank keeps it")
+
+
 class Attempt(BaseModel):
     outcome: str = Field(description="customer_unreachable, address_not_found, refused or delivered",
                          examples=["customer_unreachable"])
@@ -146,15 +155,19 @@ def store_app(
     partners; each is kept assigned to three of the store's deliveries."""
     app = FastAPI(title=title, description=__doc__, version="1.0.0", dependencies=[Depends(require_key)])
     state = STATE_DIR / f"{slug}.json" if slug else None
+    partners = partners or {}
     if state is not None and state.exists():
         try:
             saved = json.loads(state.read_text())
             customers.clear(), customers.update(saved["customers"])
             orders.clear(), orders.update(saved["orders"])
+            # A partner's phones set through the API outlive a restart.
+            for pid, kept in (saved.get("partners") or {}).items():
+                if pid in partners:
+                    partners[pid].update({k: v for k, v in kept.items() if k in ("phone", "name", "demo_customer")})
         except (ValueError, KeyError) as exc:
             logger.warning("%s: saved test data unreadable, using the original: %s", slug, exc)
     by_phone = {c["phone"]: cid for cid, c in customers.items()}
-    partners = partners or {}
     partner_by_phone = {p["phone"]: pid for pid, p in partners.items()}
 
     def _save() -> None:
@@ -163,7 +176,7 @@ def store_app(
         try:
             state.parent.mkdir(parents=True, exist_ok=True)
             tmp = state.with_suffix(".tmp")
-            tmp.write_text(json.dumps({"customers": customers, "orders": orders}, ensure_ascii=False))
+            tmp.write_text(json.dumps({"customers": customers, "orders": orders, "partners": partners}, ensure_ascii=False))
             tmp.replace(state)
         except OSError as exc:  # read-only disk: the change still holds until a restart
             logger.warning("%s: could not save test data: %s", slug, exc)
@@ -206,6 +219,7 @@ def store_app(
         for pid, p in partners.items():
             have = _deliveries(pid)
             if len(have) >= 3:
+                changed = _place_demo_customer(p, have) or changed
                 continue
             taken = {o["order_id"] for o in have}
             pool = [o for o in sorted(orders.values(), key=lambda o: o["order_id"])
@@ -219,15 +233,21 @@ def store_app(
                     o["delivery_address"] = f"House 12, Main Road, pincode {o['pincode']}"
                 have.append(o)
                 changed = True
-            if p.get("demo_customer") and have:
-                first = have[0]
-                if first["phone"] != p["demo_customer"]:
-                    cid = _customer(p["demo_customer"], None, first.get("pincode"))
-                    first.update(customer_id=cid, phone=customers[cid]["phone"])
-                    customers[cid]["name"] = first.get("customer_name") or customers[cid]["name"]
-                    changed = True
+            changed = _place_demo_customer(p, have) or changed
         if changed:
             _save()
+
+    def _place_demo_customer(p: dict, have: list[dict]) -> bool:
+        """The partner's first delivery goes to the demo customer's mobile."""
+        if not p.get("demo_customer") or not have:
+            return False
+        first = have[0]
+        if first["phone"] == p["demo_customer"]:
+            return False
+        cid = _customer(p["demo_customer"], None, first.get("pincode"))
+        first.update(customer_id=cid, phone=customers[cid]["phone"])
+        customers[cid]["name"] = first.get("customer_name") or customers[cid]["name"]
+        return True
 
     _ensure_deliveries()
 
@@ -308,6 +328,32 @@ def store_app(
                  "attempt_count": o.get("attempt_count", 0)}
                 for o in _deliveries(pid)]
         return {"partner": partners[pid], "count": len(rows), "deliveries": rows}
+
+    @app.patch(
+        "/delivery-partners/{partner_id}", operation_id="testEditDeliveryPartner", tags=["Test data"],
+        summary="Test data: the partner's mobile, and the customer mobile their first delivery goes to",
+    )
+    def edit_partner(partner_id: str, body: PartnerEdit) -> dict:
+        pid = partner_id.strip().upper()
+        if pid not in partners:
+            raise HTTPException(404, f"No delivery partner {partner_id}.")
+        p = partners[pid]
+        given = body.model_dump(exclude_unset=True)
+        if "phone" in given and given["phone"]:
+            new_phone = valid_mobile(given["phone"])  # refused before anything changes
+            partner_by_phone.pop(p["phone"], None)
+            p["phone"] = new_phone
+            partner_by_phone[p["phone"]] = pid
+        if given.get("name"):
+            p["name"] = given["name"].strip()
+        if "customer_phone" in given:
+            p["demo_customer"] = valid_mobile(given["customer_phone"]) if given["customer_phone"] else ""
+        _ensure_deliveries()
+        _save()
+        first = next(iter(_deliveries(pid)), None)
+        return {"message": f"{p['name']} rings from {p['phone']}"
+                + (f"; delivery {first['order_id']} is on {first['phone']}" if first else ""),
+                "partner": p, "deliveries": _deliveries(pid)}
 
     @app.post(
         "/orders/{order_id}/attempt", operation_id="recordDeliveryAttempt", tags=["Deliveries"],
@@ -556,8 +602,11 @@ when the customer answers, joins the two on one call. If nobody answers, the bot
 <div class=say><b>Customer does not answer</b> (about 30 seconds): “The customer did not answer. I have cancelled the order; please bring the parcel back.” The order below turns Cancelled.</div>
 <div class=say><b>Customer answers</b>: hears “Hello, this is {e(title.split(' ')[0])}. Your delivery partner is at your address and could not reach you. I am connecting you now.” and is joined to the partner.</div>
 <h2>Putting real phones in</h2>
-<p>On the box, in <code>indicus-ai-mcp-tools/.env</code>: <code>DEMO_PARTNER_PHONE=</code> the partner's mobile and <code>DEMO_CUSTOMER_PHONE=</code> the customer's (10 digits), then
-<code>docker compose up -d mcp-tools</code>. The partner is then found by that mobile and the first delivery is on the customer's. Numbers are shown here with their last four digits only.</p>
+<p>Through the API, any time (the <a href="docs#/Test%20data">API reference</a> has <i>Try it out</i>; authorise with the sample key first):</p>
+<pre>PATCH /miso/delivery-partners/MS-P001
+{{"phone": "9876543210", "customer_phone": "9123456789"}}</pre>
+<p>The partner is then found by that mobile, and their first delivery is moved to the customer's. Both survive a restart. The same two can be set once in
+<code>indicus-ai-mcp-tools/.env</code> (<code>DEMO_PARTNER_PHONE</code>, <code>DEMO_CUSTOMER_PHONE</code>) for a fresh install. Numbers are shown here with their last four digits only.</p>
 <h2>Between demos</h2>
 <p><code>POST /reset</code> on this store (with the API key) puts the original orders back and re-assigns three deliveries to the partner; so does a restart when fewer than three are in hand.</p>
 <h2>What the help bot calls</h2>
@@ -585,6 +634,7 @@ when the customer answers, joins the two on one call. If nobody answers, the bot
         if state is not None and state.exists():
             state.unlink()
         _ensure_deliveries()
+        _save()  # the partners' phones are settings, not test data: kept
         return {"message": "Back to the original data.", "orders": len(orders)}
 
     return app

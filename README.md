@@ -144,6 +144,8 @@ also works while out for delivery: the parcel returns to the seller). Miso's par
 (`MS-P001`), who always holds three deliveries (re-assigned after a reset). Set `DEMO_PARTNER_PHONE`
 (the partner's real mobile) and `DEMO_CUSTOMER_PHONE` (the customer's) in `.env` and restart
 `mcp-tools`: the partner is then found by that mobile, and the first delivery is on the customer's.
+Or, without touching the box, `PATCH /miso/delivery-partners/MS-P001` with `{"phone": …, "customer_phone": …}`
+(the Swagger page's *Try it out* works, with the sample key); the change is kept across restarts.
 
 **Agent catalog businesses** — what IndicusAI's catalog agents run against, through its standard actions:
 
