@@ -38,6 +38,7 @@ delivery is DEMO_CUSTOMER_PHONE, so real phones can play both parts.
 from __future__ import annotations
 
 import copy
+import html
 import json
 import logging
 import os
@@ -45,6 +46,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from sample_clients import ALL_PEOPLE, clean_phone, day, now_iso, require_key, valid_mobile
@@ -121,6 +123,12 @@ class NewOrder(OrderEdit):
     phone: str = Field(examples=["+918826889512"])
     items: str = Field(examples=["Steel water bottle"])
     status: str = Field(examples=["Packed"])
+
+
+def _mask(phone: str) -> str:
+    """A mobile with its last four digits only, for a page anyone may read."""
+    digits = "".join(c for c in (phone or "") if c.isdigit())
+    return f"••••••{digits[-4:]}" if digits else ""
 
 
 def store_app(
@@ -498,6 +506,70 @@ def store_app(
         orders[oid] = o
         _save()
         return o
+
+    if partners:
+        # Mounted, not a route: the store's own routes all need the API key, and
+        # a mounted app is outside them, so the guide is readable by anyone the
+        # docs site lets in.
+        guide_app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+        @guide_app.get("/", include_in_schema=False)
+        def guide() -> HTMLResponse:
+            """The delivery demo for people: the partner, their deliveries today, and how the
+            help line's call-back runs on it (docs.indicus-ai.com)."""
+            e = html.escape
+            rows = ""
+            for pid, p in partners.items():
+                for o in _deliveries(pid):
+                    rows += (
+                        f"<tr><td>{e(p['name'])}</td><td><b>{e(o['order_id'])}</b></td><td>{e(str(o.get('customer_name') or ''))}"
+                        f"<br><span class=m>{e(_mask(o['phone']))}</span></td><td>{e(str(o.get('delivery_address') or ''))}</td>"
+                        f"<td>{e(o['items'])}</td><td>{e(o['status'])}</td></tr>"
+                    )
+            who = "".join(
+                f"<li><b>{e(p['name'])}</b> ({e(pid)}), {e(p.get('hub', ''))}, mobile {e(_mask(p['phone']))}"
+                + (" — a real phone" if p["phone"] not in ("+919000000777",) else " — a placeholder; set DEMO_PARTNER_PHONE")
+                + "</li>"
+                for pid, p in partners.items()
+            )
+            demo_customer = next((p.get("demo_customer") for p in partners.values() if p.get("demo_customer")), "")
+            cust = (f"The customer on the first delivery is a real phone ({e(_mask(demo_customer))})." if demo_customer
+                    else "DEMO_CUSTOMER_PHONE is not set, so the customers are placeholder numbers no phone answers.")
+            return HTMLResponse(f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{e(title)}: the delivery demo</title><style>body{{font:15px/1.55 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1d2433}}
+h1{{font-size:24px;color:#16325c}}h2{{font-size:18px;color:#16325c;border-bottom:1px solid #d9dee7;padding-bottom:4px;margin-top:28px}}
+table{{border-collapse:collapse;width:100%;font-size:14px}}th{{text-align:left;background:#16325c;color:#fff;padding:6px 8px}}td{{padding:6px 8px;border-bottom:1px solid #d9dee7;vertical-align:top}}
+.m{{color:#5b6475;font-size:13px}}code{{background:#f4f6fa;padding:1px 5px;border-radius:4px;font-size:13px}}pre{{background:#f4f6fa;border:1px solid #d9dee7;border-radius:6px;padding:10px 12px;overflow-x:auto}}
+.say{{border-left:3px solid #16325c;background:#f4f6fa;padding:8px 12px;margin:8px 0}}a{{color:#2856c6}}</style></head><body>
+<p><a href="../datasets">← All demo data</a></p>
+<h1>{e(title)}: the delivery call-back demo</h1>
+<p>A delivery partner is at the customer's door and the customer is not picking up. The partner rings the store's help line.
+The bot recognises them by the number they ring from, confirms which delivery, rings the customer from the store's own number and,
+when the customer answers, joins the two on one call. If nobody answers, the bot follows the store's rule: cancel the order
+(the parcel returns to the seller), record a failed attempt, or just tell the partner.</p>
+<h2>Who is in it today</h2>
+<ul>{who}</ul><p>{cust}</p>
+<table><tr><th>Partner</th><th>Order</th><th>Customer</th><th>Address</th><th>Items</th><th>Status</th></tr>{rows or '<tr><td colspan=6>No deliveries in hand (every one was cancelled or delivered). POST /reset puts three back.</td></tr>'}</table>
+<h2>The script</h2>
+<div class=say><b>Partner</b> rings the help line: “I am the delivery partner. I am at the customer's address and they are not picking up.”</div>
+<div class=say><b>Bot</b> names the partner and the delivery, asks which one, then: “I am ringing the customer now. Please stay on the line.”</div>
+<div class=say><b>Customer does not answer</b> (about 30 seconds): “The customer did not answer. I have cancelled the order; please bring the parcel back.” The order below turns Cancelled.</div>
+<div class=say><b>Customer answers</b>: hears “Hello, this is {e(title.split(' ')[0])}. Your delivery partner is at your address and could not reach you. I am connecting you now.” and is joined to the partner.</div>
+<h2>Putting real phones in</h2>
+<p>On the box, in <code>indicus-ai-mcp-tools/.env</code>: <code>DEMO_PARTNER_PHONE=</code> the partner's mobile and <code>DEMO_CUSTOMER_PHONE=</code> the customer's (10 digits), then
+<code>docker compose up -d mcp-tools</code>. The partner is then found by that mobile and the first delivery is on the customer's. Numbers are shown here with their last four digits only.</p>
+<h2>Between demos</h2>
+<p><code>POST /reset</code> on this store (with the API key) puts the original orders back and re-assigns three deliveries to the partner; so does a restart when fewer than three are in hand.</p>
+<h2>What the help bot calls</h2>
+<table><tr><th>Call</th><th>What for</th></tr>
+<tr><td><code>GET /delivery-partners?phone=</code></td><td>the partner by the mobile they rang from</td></tr>
+<tr><td><code>GET /delivery-partners/{{id}}/deliveries</code></td><td>their deliveries in hand: order, customer, mobile, address, amount to collect</td></tr>
+<tr><td><code>POST /orders/{{id}}/attempt</code></td><td>a delivery attempt: customer_unreachable, address_not_found, refused, delivered</td></tr>
+<tr><td><code>POST /orders/{{id}}/cancel</code></td><td>cancel, also while out for delivery: the parcel returns to the seller</td></tr></table>
+<p>The full API is at <a href="docs">docs</a> (read-only from here). On the platform the flow is <code>docs/CUSTOMER-HELP-CALLBACK.md</code>; the step-by-step test is <code>docs/testing/HELP-DELIVERY-CALLBACK.html</code>.</p>
+</body></html>""")
+
+        app.mount("/guide", guide_app)
 
     @app.post(
         "/reset", operation_id="testReset", tags=["Test data"],
