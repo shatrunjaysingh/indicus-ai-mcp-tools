@@ -134,6 +134,17 @@ and no customer data is ever uploaded to IndicusAI.
 `POST /orders/{id}/confirm`, `GET /orders/{id}/tracking`, `GET /orders/ndr`, `POST /orders/{id}/delivery`
 (reattempt), `GET /orders/{id}/refund`. `/power` has `GET /bills/due` for bill reminders.
 
+**Delivery partners** (`/miso`), for the help line's "the customer is not answering" flow: a rider at
+the door rings the help line; the bot finds them by the mobile they ring from
+(`GET /delivery-partners?phone=`), lists their deliveries in hand (`GET /delivery-partners/{id}/deliveries`:
+order, customer, mobile, address, amount to collect), and after the line has called the customer
+either records the attempt (`POST /orders/{id}/attempt`, outcome `customer_unreachable`,
+`address_not_found`, `refused` or `delivered`) or cancels the order (`POST /orders/{id}/cancel` now
+also works while out for delivery: the parcel returns to the seller). Miso's partner is Ravi Kumar
+(`MS-P001`), who always holds three deliveries (re-assigned after a reset). Set `DEMO_PARTNER_PHONE`
+(the partner's real mobile) and `DEMO_CUSTOMER_PHONE` (the customer's) in `.env` and restart
+`mcp-tools`: the partner is then found by that mobile, and the first delivery is on the customer's.
+
 **Agent catalog businesses** — what IndicusAI's catalog agents run against, through its standard actions:
 
 | Business | What it offers |
