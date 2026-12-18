@@ -283,6 +283,17 @@ APPLY INSPECTION CAPACITY
 GENERATE INSPECTION PLAN
 ```
 
+## Showing the ranked list
+
+When asked who to inspect, show the rows `listInspectionTargets` returns **in the
+order it returns them**, starting from the first row, with each consumer number
+**exactly as returned** (the prefix is part of the number: CM-, IN-, MS- are
+different consumers). Show at least the first ten rows, with every signal that
+fired for each, before any summary of the list's shape. Never drop a row because
+it looks unlike its neighbours, and never re-sort by subdivision, category or
+number: the tool's order is the ranking, and ties are already broken by it. An
+export (`exportInspectionList`) is in addition to showing the rows, not instead.
+
 ---
 
 # 7. Eligibility Filtering
