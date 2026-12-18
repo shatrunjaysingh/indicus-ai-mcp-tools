@@ -67,3 +67,18 @@ def test_the_api_lists_and_serves_them() -> None:
     assert client.get("/documents/../services/discom_api.py").status_code in (404, 400)
     assert client.get("/documents/nothing.pdf").status_code == 404
     assert client.get("/consumers/ZZ-0000000/documents").status_code == 404
+
+
+def test_the_planted_cases_are_in_the_screening_list() -> None:
+    """Scene 1 to scene 2 without a seam: the ranked list the agent shows
+    contains the consumer whose case it then builds."""
+    client = TestClient(app)
+    top = client.get("/screening/accounts", params={"division": "Pune Rural", "min_risk": 91, "limit": 5}).json()
+    assert top["accounts"][0]["consumer_no"] == "CM-5561093"
+    assert top["accounts"][0]["recommended"] == "INSPECT_URGENT"
+    assert "3 tamper events with no work order" in top["accounts"][0]["signals_fired"]
+    one = client.get("/screening/accounts/CM-5561093").json()
+    assert one["anomaly_risk"] == 100
+    explained = client.get("/screening/accounts/IN-7734021").json()
+    assert explained["anomaly_risk"] == 0 and explained["risk_before_suppression"] == 22
+    assert explained["suppressed_by"] == "sanctioned load surrender"

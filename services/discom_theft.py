@@ -320,6 +320,52 @@ def _load() -> tuple[list[ScreenedConsumer], dict]:
 
 
 RANKED, TOTALS = _load()
+
+
+def _planted() -> list[ScreenedConsumer]:
+    """The two hand-written cases (discom_data), screened by the same rules as
+    the generated base so they appear in the ranked list and can be followed
+    from the list to the case. Their signal values are read off their own
+    records: consumption series, meter events, cohort, load.
+
+    CM-5561093, Sunrise Cold Storage: 8,440 → 3,035 kWh a month (−64%) against
+    45 kW connected (3,035 / (45 × 730) = 0.09 of the load), three tamper
+    events with no work order, scoring round the terminal cover at the Aug
+    2026 survey, 62% under its cohort's median, 45 kW connected on 30 kW
+    sanctioned. Scores 100, urgent.
+
+    IN-7734021, Deccan Polymers: 90,000 → 36,000 kWh (−60%), which is exactly
+    what a theft model flags — and exactly what the sanctioned load surrender
+    LS/2025/1188 on its record explains. Scores 0 after suppression, from 22
+    before it; the case the screening must *not* send an inspector to.
+    """
+    rows = [
+        ScreenedConsumer(
+            consumer_no="CM-5561093", division="Pune Rural", subdivision="Uruli",
+            category="LT-2 Commercial", connected_load_kw=45.0, sanctioned_load_kw=30.0,
+            feeder="F-19-URL", consumption_drop_pct=64.0, load_factor_ratio=0.092,
+            tamper_events_12m=3, night_day_ratio=2.6, peer_deviation_pct=-61.6,
+            bypass_indicator=True, feeder_loss_pct=19.4, documented_reason=None,
+        ),
+        ScreenedConsumer(
+            consumer_no="IN-7734021", division="Pune Rural", subdivision="Ranjangaon",
+            category="HT Industrial", connected_load_kw=250.0, sanctioned_load_kw=250.0,
+            feeder="F-22-RJG", consumption_drop_pct=60.0, load_factor_ratio=0.49,
+            tamper_events_12m=0, night_day_ratio=1.1, peer_deviation_pct=-12.2,
+            bypass_indicator=False, feeder_loss_pct=11.8,
+            documented_reason="sanctioned load surrender",
+        ),
+    ]
+    for c in rows:
+        (c.anomaly_risk, c.signals_fired, c.signal_scores,
+         c.recommended, c.suppressed_by, c.risk_before_suppression) = _score(c)
+    return rows
+
+
+# The planted cases join the ranked list: the urgent one at the head of its
+# band, the explained one at the tail, where a score of 0 belongs.
+for _c in _planted():
+    RANKED.insert(0 if _c.anomaly_risk >= 91 else len(RANKED), _c)
 BY_NO: dict[str, ScreenedConsumer] = {a.consumer_no: a for a in RANKED}
 
 
