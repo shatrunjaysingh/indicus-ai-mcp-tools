@@ -4,14 +4,17 @@ description: >
   Analyses metering and billing data for signs of theft, tampering or unauthorised use, and produces an anomaly risk score with the evidence that supports it. Use to decide whether a consumer warrants a vigilance inspection, or to assess a case an anomaly model has flagged.
 allowed-tools:
   - buildInspectionPlan
+  - check_document
   - exportInspectionList
   - getAnomalyRiskScore
   - getAnomalyScreening
   - getBillingHistory
   - getConsumer
+  - getConsumerDocuments
   - getConsumptionHistory
   - getFeederLosses
   - getMeterStatus
+  - getPaymentHistory
   - getPeerBenchmark
   - getSiteSurvey
   - listInspectionTargets
@@ -3669,3 +3672,54 @@ wider urgent band describes more accounts than can be visited, and then
 values** — hundreds of consumers can share a score, with the identical
 combination of signals behind it. It orders bands, not individuals. Where two
 accounts tie, separate them on the evidence, not on the number.
+
+---
+
+# 31. Documents on the Consumer's File
+
+A case that reaches a consumer produces paper: a receipt presented as proof
+of payment, a photograph presented as proof the meter was untouched, a
+certificate from a meter test. `getConsumerDocuments` lists what is on file,
+with what each document is *presented as* and who submitted it. Nothing it
+lists has been verified.
+
+## Two questions for every document
+
+1. **Was the file changed after it was made?** `check_document` (Forensic
+   AI) answers this. It returns a verdict — clear, low, medium or high — a
+   score, the findings with what each means, and the checks that came back
+   clean. Typical findings: the file was saved again by an online or desktop
+   editor; a number sits in a font the rest of the page does not use; a
+   second save changed a value (before → after); the modified date is after
+   the issue date; a photograph names an editing app, or was saved months
+   after it was taken.
+2. **Does what it says match the record?** A receipt is checked against
+   `getPaymentHistory` and the outstanding on `getConsumer`; a photograph's
+   stated date and reading against `getMeterStatus` and `getConsumptionHistory`.
+
+Report both answers, separately, for each document.
+
+## How to read the result
+
+* A finding is a finding **about the document**. A doctored receipt shows
+  that the receipt is not what it is presented as; it is not a finding of
+  theft, and it does not change the consumption evidence either way. Say
+  what it does show: the payment claim is not supported.
+* A document that comes back **clear** supports the person who presented it.
+  Say so, with the same weight you would give a finding against them.
+* A clear forensic result does not make the document's claim true: a genuine
+  receipt for Rs. 2,300 does not settle Rs. 12,300. The ledger decides.
+* Quote findings as returned, naming the document each belongs to. Never
+  summarise two documents' findings into one sentence.
+* Where a document contradicts the record and also carries findings, the case
+  note records the contradiction and the findings, and recommends what a
+  person should do next: ask for the original from the issuer, or a fresh
+  photograph taken by field staff.
+
+## Where it sits in the case
+
+Documents are Tier 2 evidence at best (Section 26): they are claims about
+payments and premises, not metering observations. The inspection decision
+rests on the metering and consumption evidence; the documents change what the
+case note says about the consumer's dispute, and what the inspector should
+check at the premises.

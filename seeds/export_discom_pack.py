@@ -119,6 +119,7 @@ def main(out: Path) -> None:
             "key": key, "name": name, "tier": tier, "skills": slugs,
             "tools": list(tool_names), "prompt": prompt,
             "summary": summary, "about": about,
+            **({"builtin": list(discom.BUILTIN[key])} if discom.BUILTIN.get(key) else {}),
         })
         skills.update(slugs)
 
