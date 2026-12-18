@@ -76,6 +76,14 @@ to catch.
 The expected figures in it come from `services/discom_data.py` here, so a
 change to a fixture means a change to that document.
 
+Two consumers also have documents on file (`getConsumerDocuments`): a receipt
+and a meter photograph each, in `fixtures/discom-documents`, written once by
+`seeds/make_discom_documents.py`. CM-5561093's were doctored the way people
+doctor them (an amount typed over in an online editor, a photo recycled
+through an editing app); IN-7734021's are genuine. The platform's Theft/Anomaly
+agent hands each to Forensic AI's `check_document`; the six-scene demo built on
+this is `docs/DISCOM-FRAUD-DEMO.md` in the platform repository.
+
 ## Seeding a demo
 
 `seeds/` builds the workspace, skills, agents and pipeline in the platform.

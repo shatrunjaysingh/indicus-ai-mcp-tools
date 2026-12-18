@@ -227,6 +227,12 @@ TOOLS = [
          "/screening/export", None,
          {"min_risk": "0-100", "division": "e.g. Pune East",
           "include_documented": "true | false"}),
+    _get("getConsumerDocuments",
+         "Documents on the consumer's file — receipts, meter photographs, "
+         "certificates — each with what it is presented as, who submitted it, "
+         "and a link to the file for check_document. Nothing listed has been "
+         "verified.",
+         "/consumers/{consumer_no}/documents", _C),
     _get("getPeerBenchmark",
          "Consumption of comparable consumers as a distribution with cohort "
          "size — the weakest evidence in an anomaly case, returned so its "
@@ -565,6 +571,13 @@ TOOLS = [
 
 TOOL_NAMES = {t["name"] for t in TOOLS}
 
+#: Platform built-in tools an agent carries beside its HTTP tools, by agent key.
+#: check_document is Forensic AI's check on a file (the platform's
+#: app/forensics/tool.py); it is not a DISCOM API tool.
+BUILTIN: dict[str, list[str]] = {
+    "theft": ["check_document"],
+}
+
 # (key, agent name, model tier, skill, tools, system prompt)
 AGENTS = [
     (
@@ -682,8 +695,8 @@ AGENTS = [
         ["getAnomalyScreening", "listInspectionTargets", "getAnomalyRiskScore",
          "buildInspectionPlan", "exportInspectionList",
          "getConsumer", "getConsumptionHistory", "getMeterStatus",
-         "getPeerBenchmark", "getBillingHistory", "getSiteSurvey",
-         "getFeederLosses"],
+         "getPeerBenchmark", "getBillingHistory", "getPaymentHistory",
+         "getSiteSurvey", "getFeederLosses", "getConsumerDocuments"],
         "A consumer number means build the case on that consumer. Anything "
         "else means work the whole screening run — start with "
         "getAnomalyScreening.\n\n"
@@ -704,7 +717,17 @@ AGENTS = [
         "benchmarks are a prompt to look, never a reason to accuse. Feeder "
         "loss is context for the area and must not contribute to an individual "
         "consumer's score. Distinguish unauthorised use under section 126 from "
-        "theft under section 135, and never name a person as a thief.",
+        "theft under section 135, and never name a person as a thief.\n\n"
+        "When the case is one consumer, look at the documents on their file "
+        "(getConsumerDocuments) and run check_document on each. A receipt is "
+        "tested two ways: Forensic AI says whether the file was changed after "
+        "it was made, and getPaymentHistory says what the ledger actually "
+        "received; report both, and where they disagree say so plainly. A "
+        "photograph offered as proof is tested the same way — when it was "
+        "taken, whether it passed through an editing app, whether it was saved "
+        "again later — and a finding on a document is a finding about the "
+        "document, never a finding of theft. A document that comes back clear "
+        "supports the person who presented it, and you say that too.",
     ),
     (
         "survey", "AI Site Survey", "fast", "ai-site-survey",
@@ -1091,7 +1114,7 @@ async def main() -> None:
                 "agent_type": "simple",
                 "model": deep if tier == "deep" else fast,
                 "system_prompt": prompt,
-                "builtin_tools": [],
+                "builtin_tools": BUILTIN.get(_key, []),
                 "custom_tool_ids": [tools[t] for t in tool_names if t in tools],
                 "skills": [
                     {"plugin_id": plugin_ids[sl], "skill_names": [sl]}

@@ -14,6 +14,7 @@ deploy.
 from __future__ import annotations
 
 import discom_data as data
+import discom_documents as documents
 import discom_portfolio as portfolio
 import discom_td as td
 import discom_assets as assets
@@ -228,6 +229,30 @@ def get_survey_images(consumer_no: str) -> dict:
         return {"consumer_no": row["consumer_no"], "analysis": None,
                 "note": "No survey imagery analysed for this consumer."}
     return analysis
+
+
+@app.get("/consumers/{consumer_no}/documents", operation_id="getConsumerDocuments",
+         summary="Documents on the consumer's file: receipts, photographs, certificates")
+def get_documents(consumer_no: str) -> dict:
+    """What has been submitted on this consumer's file, by the consumer or by
+    field staff, each with what it is *presented as* and a link to the file.
+
+    Nothing here is verified. A receipt is a claim that a payment was made; a
+    photograph is a claim about what was seen and when. The platform's
+    `check_document` tool examines a file for signs it was changed after it
+    was made; the ledger (getPaymentHistory) says what was actually received.
+    """
+    row = _consumer(consumer_no)
+    return documents.for_consumer(row["consumer_no"])
+
+
+@app.get("/documents/{name}", include_in_schema=False)
+def download_document(name: str) -> FileResponse:
+    """Serve a document on file. Not a tool — the link getConsumerDocuments returns."""
+    path = documents.path_of(name)
+    if path is None:
+        raise HTTPException(404, f"No document {name}.")
+    return FileResponse(path, media_type=documents.media_type(name), filename=name)
 
 
 @app.get("/consumers/{consumer_no}/peers", operation_id="getPeerBenchmark",
