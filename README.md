@@ -84,6 +84,15 @@ through an editing app); IN-7734021's are genuine. The platform's Theft/Anomaly
 agent hands each to Forensic AI's `check_document`; the six-scene demo built on
 this is `docs/DISCOM-FRAUD-DEMO.md` in the platform repository.
 
+The transformer energy balance (`getDTEnergyBalance`, `explainDTLoss`) and the
+inactive-meter check (`listInactiveMetersConsuming`, `getInactiveMeter`) are
+`services/discom_dt.py` and `services/discom_inactive.py`. DT-7745 over
+Sunrise Cold Storage loses a quarter of what it carries and Sunrise's own drop
+explains two thirds of it; DT-9001 over Deccan Polymers is balanced because its
+input fell with the billing; DT-4587 in Hadapsar carries a disconnected
+consumer recording again (CM-8890145) and a meter recorded as in store that is
+reporting from the field (IA-3317702).
+
 ## Seeding a demo
 
 `seeds/` builds the workspace, skills, agents and pipeline in the platform.

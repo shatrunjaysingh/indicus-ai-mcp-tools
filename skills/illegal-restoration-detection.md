@@ -9,10 +9,12 @@ allowed-tools:
   - getConsumer
   - getConsumptionHistory
   - getDisconnectionRecord
+  - getInactiveMeter
   - getMeterStatus
   - getRestorationCase
   - getRestorationScreening
   - getSiteSurvey
+  - listInactiveMetersConsuming
   - listRestorationCases
 ---
 
@@ -127,6 +129,37 @@ buildRestorationTasks
         ↓
 export inspection tasks
 ```
+
+---
+
+## Mode C — Meters That Should Be Silent
+
+The restoration screen works the temporarily disconnected book from billing
+reads. `listInactiveMetersConsuming` works the accounts the billing system
+believes **permanently** dead — PD, closed, meter recorded as removed to
+store, premises notified vacant — from the smart-meter head-end: meters that
+are still sending interval reads when nothing should be connected.
+
+Use it when the request concerns PD or closed accounts, meters in store that
+are reporting, or "dead meters still consuming". The same gates apply as in
+Mode A, in this order:
+
+1. **Order register first.** A new-connection, reconnection or meter-reissue
+   order against the meter or the premises explains the reads. That row's
+   action is RECONCILE_RECORDS, never a visit, and it stays in the count so
+   the value of the check is visible.
+2. **Quantity second.** Below about 20 kWh a month is a standby load, a test
+   or meter creep; MONITOR, not a visit.
+3. **Then the field.** `getInactiveMeter` gives the monthly reads and what
+   the visit must establish: is the meter physically on the service it was
+   recorded on, is the premises drawing supply and from where, does an order
+   exist that the register missed, and if the meter is in store, which meter
+   is reporting under its number.
+
+A reading from a meter that should be silent is a lead. It is not a finding
+of unauthorised use, and nothing in the data identifies who is drawing the
+supply. Where the same consumer is also in the TD book, work it as a
+restoration case (Mode B); this screen only says it is there.
 
 ---
 

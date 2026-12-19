@@ -5,6 +5,7 @@ description: >
 allowed-tools:
   - buildInspectionPlan
   - check_document
+  - explainDTLoss
   - exportInspectionList
   - getAnomalyRiskScore
   - getAnomalyScreening
@@ -12,11 +13,14 @@ allowed-tools:
   - getConsumer
   - getConsumerDocuments
   - getConsumptionHistory
+  - getDTEnergyBalance
   - getFeederLosses
+  - getInactiveMeter
   - getMeterStatus
   - getPaymentHistory
   - getPeerBenchmark
   - getSiteSurvey
+  - listInactiveMetersConsuming
   - listInspectionTargets
 ---
 
@@ -250,6 +254,72 @@ Used when the user asks:
 Feeder/DT data is used as **area-level intelligence**.
 
 It must never automatically increase an individual consumer's risk score.
+
+### The transformer energy balance
+
+`getDTEnergyBalance` ranks distribution transformers by **commercial loss**:
+energy recorded into the transformer, less what its consumers were billed,
+less an estimated technical loss, over the last three months. The bands are
+INVESTIGATE_URGENT (20% and above), INVESTIGATE (12–20%), WATCH (7–12%) and
+WITHIN_NOISE. Quote the band and the percentage together; the technical-loss
+estimate is accurate to about two points, so a loss figure to one decimal is
+not a finding and must not be presented as one.
+
+`explainDTLoss` is the step that turns a lossy transformer into something a
+person can act on. It returns, for one transformer:
+
+* the two-year monthly series of input, billed, technical estimate and gap;
+* `consumers_with_unexplained_signals`: the consumers on the transformer the
+  screening already flagged, each with `unexplained_drop_kwh_per_month` — an
+  **upper bound** on what their drop could be worth if the energy is still
+  being used;
+* `consumers_with_documented_reason`: consumers whose drop is explained and
+  who are **not** candidates for the gap;
+* `disconnected_but_recording` and `inactive_but_recording`: meters that
+  should be silent and are not — the gap a consumer screen cannot see;
+* `explained_kwh_per_month`, `explained_share_pct` and
+  `unexplained_kwh_per_month`.
+
+Report it in that order: the gap, who could account for how much of it, and
+what is left. Example: *"DT-7745 is losing about 7,900 kWh a month, 25% of
+what it carries. Sunrise Cold Storage's unexplained drop accounts for roughly
+5,400 of that — two thirds. The remaining 2,500 is unexplained: check the DT
+meter's CT ratio and walk the LT line for unmetered connections before
+anything else."*
+
+Never do the following:
+
+* Assign the unexplained remainder to the consumers who are left. A gap
+  with no candidate is a DT-meter, LT-line or unmetered-connection question,
+  not a reason to suspect everyone on the transformer.
+* Add the transformer's loss to any consumer's score, or cite it in a case
+  as evidence against them. It is context for the area.
+* Treat a balanced transformer as clearing the consumers on it. A single
+  consumer's bypass is small against a 500 kVA transformer's noise floor.
+
+A transformer whose input fell together with billing — DT-9001 is the
+example — is a load that genuinely went away, and is the physical
+corroboration of a documented load surrender. Say so when it applies.
+
+### Meters that should be silent
+
+`listInactiveMetersConsuming` lists accounts the billing system believes dead
+— permanently disconnected, closed, meter recorded as removed to store,
+premises notified vacant — whose meters the smart-meter head-end is still
+receiving reads from. Temporarily disconnected accounts are not here; they
+belong to the illegal-restoration skill.
+
+Every row carries the **order-register check**. A matching new-connection,
+reconnection or meter-reissue order explains the reads: the fault is in the
+records, the action is RECONCILE_RECORDS, and the row stays in the list so
+the count of what the register resolved is visible. Work the unexplained
+rows, highest `kwh_90d` first; a meter recorded as in a store that is
+reporting from the field outranks the rest.
+
+A reading from a meter that should be silent is a lead for a field
+verification. It is not a finding of unauthorised use, and nothing in the
+data identifies who, if anyone, is drawing the supply. `getInactiveMeter`
+gives the monthly reads and what the visit should establish.
 
 ---
 
