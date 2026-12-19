@@ -261,6 +261,45 @@ TOOLS = [
          "since when, the order-register result, and what a field visit "
          "should establish.",
          "/inactive-meters/{consumer_no}", {"consumer_no": "e.g. IA-3317702"}),
+    _get("getInspectionOutcomes",
+         "Every vigilance inspection on record and the hit rate by selection "
+         "method (score-led against route-based), by band at selection, by "
+         "division, by quarter and by signal. The number a utility can quote "
+         "from its own records. Optional division, method (random|score-led), "
+         "since (ISO date).",
+         "/inspections/outcomes",
+         query={"division": "e.g. Pune Rural", "method": "random or score-led",
+                "since": "ISO date, e.g. 2026-07-01"}),
+    _post("recordInspectionOutcome",
+          "Record what a vigilance inspection found at a screened consumer's "
+          "premises: result THEFT_135, UNAUTHORISED_USE_126, METER_FAULT, "
+          "NO_FINDING or NOT_ACCESSIBLE, the assessed amount for a booked "
+          "case, the date, notes and who reported it. Changes the hit rate "
+          "and feeds the next calibration; changes no score.",
+          "/inspections/outcomes",
+          query={"consumer_no": "the inspected consumer, e.g. CM-5561093",
+                 "result": "THEFT_135 | UNAUTHORISED_USE_126 | METER_FAULT | NO_FINDING | NOT_ACCESSIBLE",
+                 "assessed_amount_inr": "assessed amount in rupees, booked cases only",
+                 "inspected_on": "ISO date of the visit",
+                 "notes": "what the officer reported",
+                 "method": "score-led (default) or random",
+                 "recorded_by": "who is recording this"}),
+    _get("getSignalCalibration",
+         "What the inspection outcomes say about each screening signal's "
+         "weight: how often it was present at inspected premises, how often "
+         "those visits booked a case against other signalled premises, the "
+         "current and proposed weight with the evidence grade, and what would "
+         "move in the ranked list if applied. A proposal; changes nothing.",
+         "/inspections/calibration"),
+    _post("applySignalCalibration",
+          "Apply the proposed signal weights to the screening on a named "
+          "person's approval, re-scoring the ranked list and recording who "
+          "approved it. revert=true puts the base weights back. Use only when "
+          "a person has said, in this conversation, that they approve it.",
+          "/inspections/calibration",
+          query={"approved_by": "the person approving, by name",
+                 "note": "why, in their words",
+                 "revert": "true to put the base weights back"}),
     _get("getPeerBenchmark",
          "Consumption of comparable consumers as a distribution with cohort "
          "size — the weakest evidence in an anomaly case, returned so its "
@@ -726,7 +765,9 @@ AGENTS = [
          "getPeerBenchmark", "getBillingHistory", "getPaymentHistory",
          "getSiteSurvey", "getFeederLosses", "getConsumerDocuments",
          "getDTEnergyBalance", "explainDTLoss",
-         "listInactiveMetersConsuming", "getInactiveMeter"],
+         "listInactiveMetersConsuming", "getInactiveMeter",
+         "getInspectionOutcomes", "recordInspectionOutcome",
+         "getSignalCalibration", "applySignalCalibration"],
         "A consumer number means build the case on that consumer. A "
         "transformer number, or a question about where energy is going "
         "unbilled, means start from getDTEnergyBalance and explainDTLoss. "
@@ -738,6 +779,20 @@ AGENTS = [
         "connections — rather than assigning it to whoever is left. A meter "
         "the billing system believes dead that is still recording is a lead "
         "for a field check, not a finding.\n\n"
+        "The loop closes at the premises. When told what an inspection found, "
+        "record it with recordInspectionOutcome using the result codes, the "
+        "assessed amount for a booked case and who reported it. A question "
+        "about the hit rate, what the inspections found or whether the scoring "
+        "works means getInspectionOutcomes: quote score-led against "
+        "route-based, and the rate by band at selection, from the register and "
+        "never from memory. A question about the weights means "
+        "getSignalCalibration, reported as a proposal with its evidence and "
+        "what would move; apply it with applySignalCalibration only when a "
+        "named person approves it in the conversation, and say that the "
+        "suppression of documented reasons is untouched. A consumer's earlier "
+        "inspections (inspection_history on the score) are part of the case: a "
+        "visit that found nothing six months ago weighs against the same "
+        "signals today.\n\n"
         "When asked who to inspect, show the rows listInspectionTargets "
         "returns in its order, from the first row, with each consumer number "
         "exactly as returned (CM-, IN- and MS- prefixes are different "

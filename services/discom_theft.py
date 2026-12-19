@@ -27,6 +27,7 @@ from __future__ import annotations
 import heapq
 import json
 import random
+from collections import Counter
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -40,6 +41,20 @@ INSPECTION_CAPACITY_PER_MONTH = 1_800
 INSPECTION_COST = 2_400.0
 
 DIVISIONS = ["Pune East", "Pune West", "Pune Rural"]
+
+# What each signal is worth at its strongest tier. These are the base weights;
+# WEIGHTS holds the multiplier the outcome register's calibration has applied
+# to each (discom_outcomes), 1.0 until a named person approves a change.
+BASE_WEIGHTS = {
+    "bypass_indicator": 34.0,
+    "repeated_tampering": 26.0,
+    "sudden_drop": 22.0,
+    "load_inconsistency": 16.0,
+    "night_day": 10.0,
+    "peer_deviation": 9.0,
+    "excess_load": 7.0,
+}
+WEIGHTS: dict[str, float] = {k: 1.0 for k in BASE_WEIGHTS}
 
 CATEGORIES = {
     "LT-1 Domestic":     0.70,
@@ -121,54 +136,55 @@ def _score(c: ScreenedConsumer) -> tuple[int, list[str], dict, str, str | None, 
     """
     parts: dict[str, float] = {}
     fired: list[str] = []
+    w = WEIGHTS
 
     # Physical evidence. Worth the most, and rare.
     if c.bypass_indicator:
-        parts["bypass_indicator"] = 34.0
+        parts["bypass_indicator"] = 34.0 * w["bypass_indicator"]
         fired.append("possible bypass seen at a previous visit")
     if c.tamper_events_12m >= 3:
-        parts["repeated_tampering"] = 26.0
+        parts["repeated_tampering"] = 26.0 * w["repeated_tampering"]
         fired.append(f"{c.tamper_events_12m} tamper events with no work order")
     elif c.tamper_events_12m == 2:
-        parts["repeated_tampering"] = 15.0
+        parts["repeated_tampering"] = 15.0 * w["repeated_tampering"]
         fired.append("2 tamper events with no work order")
     elif c.tamper_events_12m == 1:
-        parts["repeated_tampering"] = 6.0
+        parts["repeated_tampering"] = 6.0 * w["repeated_tampering"]
         fired.append("1 tamper event with no work order")
 
     # Metering patterns.
     if c.consumption_drop_pct >= 55:
-        parts["sudden_drop"] = 22.0
+        parts["sudden_drop"] = 22.0 * w["sudden_drop"]
         fired.append(f"consumption down {c.consumption_drop_pct:.0f}%")
     elif c.consumption_drop_pct >= 35:
-        parts["sudden_drop"] = 13.0
+        parts["sudden_drop"] = 13.0 * w["sudden_drop"]
         fired.append(f"consumption down {c.consumption_drop_pct:.0f}%")
 
     if c.load_factor_ratio <= 0.18:
-        parts["load_inconsistency"] = 16.0
+        parts["load_inconsistency"] = 16.0 * w["load_inconsistency"]
         fired.append(
             f"consumption implies {c.load_factor_ratio:.2f} of connected load")
     elif c.load_factor_ratio <= 0.30:
-        parts["load_inconsistency"] = 8.0
+        parts["load_inconsistency"] = 8.0 * w["load_inconsistency"]
         fired.append("consumption low against connected load")
 
     if c.night_day_ratio >= 2.4:
-        parts["night_day"] = 10.0
+        parts["night_day"] = 10.0 * w["night_day"]
         fired.append(f"night/day ratio {c.night_day_ratio:.1f}")
 
     # The weakest signal, deliberately capped low. A prompt to look, never a
     # reason to accuse.
     if c.peer_deviation_pct <= -55:
-        parts["peer_deviation"] = 9.0
+        parts["peer_deviation"] = 9.0 * w["peer_deviation"]
         fired.append(f"{abs(c.peer_deviation_pct):.0f}% below cohort median")
     elif c.peer_deviation_pct <= -35:
-        parts["peer_deviation"] = 5.0
+        parts["peer_deviation"] = 5.0 * w["peer_deviation"]
         fired.append("below cohort median")
 
     # Unauthorised excess load is a §126 matter, not theft, and is scored
     # separately so the report can say which it is.
     if c.connected_load_kw > c.sanctioned_load_kw * 1.25:
-        parts["excess_load"] = 7.0
+        parts["excess_load"] = 7.0 * w["excess_load"]
         fired.append(
             f"{c.connected_load_kw:.0f} kW connected against "
             f"{c.sanctioned_load_kw:.0f} kW sanctioned")
@@ -372,3 +388,55 @@ BY_NO: dict[str, ScreenedConsumer] = {a.consumer_no: a for a in RANKED}
 def stream_book():
     ranked, _ = _generate()
     yield from ranked
+
+
+# --- recalibration from inspection outcomes -----------------------------------
+# discom_outcomes computes a proposal from what inspections found; when a named
+# person approves it, rescore() applies it here. The list is re-scored in
+# place and re-sorted (a stable sort, so rows on the same score keep their
+# order), and the run's band totals are adjusted by what moved among the
+# materialised rows.
+
+
+def _band_of(score: int) -> str:
+    if score >= 91:
+        return "INSPECT_URGENT"
+    if score >= 70:
+        return "INSPECT_ROUTINE"
+    if score >= 45:
+        return "METER_TEST"
+    if score >= 25:
+        return "MONITOR"
+    return "NO_ACTION"
+
+
+def band_counts() -> dict:
+    return {b: TOTALS["by_action"][b] for b in ("INSPECT_URGENT", "INSPECT_ROUTINE")}
+
+
+def preview(multipliers: dict[str, float]) -> dict[str, tuple[int, str]]:
+    """Score and band of every ranked row under `multipliers`, without changing anything."""
+    global WEIGHTS
+    saved = WEIGHTS
+    WEIGHTS = {k: float(multipliers.get(k, 1.0)) for k in BASE_WEIGHTS}
+    try:
+        return {c.consumer_no: (s, _band_of(s)) for c in RANKED for s in (_score(c)[0],)}
+    finally:
+        WEIGHTS = saved
+
+
+def rescore(multipliers: dict[str, float]) -> None:
+    global WEIGHTS
+    before = Counter(c.recommended for c in RANKED)
+    before_div = Counter(c.division for c in RANKED if c.recommended.startswith("INSPECT"))
+    WEIGHTS = {k: float(multipliers.get(k, 1.0)) for k in BASE_WEIGHTS}
+    for c in RANKED:
+        (c.anomaly_risk, c.signals_fired, c.signal_scores,
+         c.recommended, c.suppressed_by, c.risk_before_suppression) = _score(c)
+    RANKED.sort(key=lambda c: -c.anomaly_risk)
+    after = Counter(c.recommended for c in RANKED)
+    after_div = Counter(c.division for c in RANKED if c.recommended.startswith("INSPECT"))
+    for b in TOTALS["by_action"]:
+        TOTALS["by_action"][b] += after[b] - before[b]
+    for d in DIVISIONS:
+        TOTALS["by_division"][d]["inspect"] += after_div[d] - before_div[d]
