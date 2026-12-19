@@ -233,6 +233,34 @@ TOOLS = [
          "and a link to the file for check_document. Nothing listed has been "
          "verified.",
          "/consumers/{consumer_no}/documents", _C),
+    _get("getDTEnergyBalance",
+         "Distribution transformers ranked by commercial loss: energy into each "
+         "DT against what its consumers were billed, less an estimated "
+         "technical loss, with bands and the count of screening-flagged "
+         "consumers on each. Locates an area; never evidence against a "
+         "consumer.",
+         "/dt/balance", None,
+         {"division": "e.g. Pune Rural", "min_loss_pct": "default 12",
+          "limit": "rows to return, max 100"}),
+    _get("explainDTLoss",
+         "One transformer's two-year balance, the consumers on it whose "
+         "own records could account for part of the gap and how much, "
+         "consumers with a documented reason, any disconnected or inactive "
+         "meter still recording, and the remainder nobody explains.",
+         "/dt/{dt_id}/balance", {"dt_id": "e.g. DT-7745"}),
+    _get("listInactiveMetersConsuming",
+         "Accounts the billing system believes dead (PD, closed, meter removed "
+         "per record, vacant) whose meters the head-end still hears from, with "
+         "the order-register check on each. TD accounts are the restoration "
+         "screen's, not this one's.",
+         "/inactive-meters", None,
+         {"division": "e.g. Pune East", "min_kwh": "over 90 days, default 0",
+          "include_explained": "true | false", "limit": "rows to return, max 100"}),
+    _get("getInactiveMeter",
+         "One inactive account: monthly reads from the head-end, status and "
+         "since when, the order-register result, and what a field visit "
+         "should establish.",
+         "/inactive-meters/{consumer_no}", {"consumer_no": "e.g. IA-3317702"}),
     _get("getPeerBenchmark",
          "Consumption of comparable consumers as a distribution with cohort "
          "size — the weakest evidence in an anomaly case, returned so its "
@@ -696,10 +724,20 @@ AGENTS = [
          "buildInspectionPlan", "exportInspectionList",
          "getConsumer", "getConsumptionHistory", "getMeterStatus",
          "getPeerBenchmark", "getBillingHistory", "getPaymentHistory",
-         "getSiteSurvey", "getFeederLosses", "getConsumerDocuments"],
-        "A consumer number means build the case on that consumer. Anything "
-        "else means work the whole screening run — start with "
+         "getSiteSurvey", "getFeederLosses", "getConsumerDocuments",
+         "getDTEnergyBalance", "explainDTLoss",
+         "listInactiveMetersConsuming", "getInactiveMeter"],
+        "A consumer number means build the case on that consumer. A "
+        "transformer number, or a question about where energy is going "
+        "unbilled, means start from getDTEnergyBalance and explainDTLoss. "
+        "Anything else means work the whole screening run — start with "
         "getAnomalyScreening.\n\n"
+        "A transformer losing energy locates an area. Say how much of the gap "
+        "the consumers' own records account for, name them with the figure, "
+        "and leave the rest as unexplained — DT meter, CT ratio, unmetered "
+        "connections — rather than assigning it to whoever is left. A meter "
+        "the billing system believes dead that is still recording is a lead "
+        "for a field check, not a finding.\n\n"
         "When asked who to inspect, show the rows listInspectionTargets "
         "returns in its order, from the first row, with each consumer number "
         "exactly as returned (CM-, IN- and MS- prefixes are different "
@@ -774,9 +812,14 @@ AGENTS = [
          "getConsumer", "getDisconnectionRecord", "getConsumptionHistory",
          "getMeterStatus", "getSiteSurvey", "getBillingHistory",
          "getNoticeHistory",
-         "getPaymentHistory"],
+         "getPaymentHistory", "listInactiveMetersConsuming", "getInactiveMeter"],
         "A consumer number means work that case. Anything else means work the "
-        "whole screening run — start with getRestorationScreening.\n\n"
+        "whole screening run — start with getRestorationScreening. For accounts "
+        "the billing system believes permanently dead — PD, closed, meter "
+        "removed to store, vacant — whose meters the head-end still hears "
+        "from, use listInactiveMetersConsuming: check the order register "
+        "before the field, and treat a reading as a lead, never as a "
+        "finding.\n\n"
         "At scale, give the apparent count and the surviving count together. "
         "Eleven thousand accounts show consumption after disconnection and "
         "about two thousand warrant an inspection; reporting the first as the "

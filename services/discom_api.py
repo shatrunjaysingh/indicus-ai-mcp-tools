@@ -23,6 +23,8 @@ import discom_forecast as forecasting
 import discom_complaints as complaints
 import discom_survey as survey
 import discom_theft as theft
+import discom_dt as dt
+import discom_inactive as inactive
 import csv
 import os
 from datetime import UTC, datetime
@@ -1311,6 +1313,71 @@ def screening_score(consumer_no: str) -> dict:
                      "not be cited as evidence against this consumer."),
         },
     }
+
+
+# --- transformer energy balance -------------------------------------------------
+
+
+@app.get("/dt/balance", operation_id="getDTEnergyBalance",
+         summary="Distribution transformers ranked by commercial loss: energy in against billed")
+def dt_balance(division: str | None = None, min_loss_pct: float = 12.0,
+               limit: int = 25) -> dict:
+    """Energy into each transformer against what its consumers were billed,
+    less an estimated technical loss, over the last three months.
+
+    The balance locates an area. It says nothing about which consumer on the
+    transformer is responsible, and must not enter any consumer's anomaly
+    score. Use explainDTLoss for what the consumers' own records can account
+    for, and what is left.
+    """
+    return dt.ranked(division=division, min_loss_pct=min_loss_pct, limit=limit)
+
+
+@app.get("/dt/{dt_id}/balance", operation_id="explainDTLoss",
+         summary="One transformer: two years of balance, and what the consumers on it explain")
+def dt_explain(dt_id: str) -> dict:
+    """The monthly series, the consumers on the transformer whose own records
+    could account for part of the gap (with how much), consumers with a
+    documented reason, any disconnected or inactive meter still recording,
+    and the remainder nobody explains.
+
+    The remainder is resolved at the DT meter and on the LT line — CT ratio,
+    unmetered connections — not by attributing it to the consumers who are
+    left. The technical-loss figure is an estimate and is labelled one.
+    """
+    out = dt.explain(dt_id)
+    if out is None:
+        raise HTTPException(404, f"No transformer {dt_id}.")
+    return out
+
+
+# --- inactive meters still recording ---------------------------------------------
+
+
+@app.get("/inactive-meters", operation_id="listInactiveMetersConsuming",
+         summary="Accounts the billing system believes dead whose meters the head-end still hears from")
+def inactive_listing(division: str | None = None, min_kwh: int = 0,
+                     include_explained: bool = True, limit: int = 25) -> dict:
+    """Permanently disconnected, closed, meter-removed-per-record and
+    vacant-notified accounts with interval reads in the last three months.
+
+    Temporarily disconnected accounts are the illegal-restoration screen's
+    business and are not here. Every row carries the order-register check;
+    explained rows stay in the list so the count of what the register
+    resolved is visible. A reading is a lead for a field check, never a
+    finding of unauthorised use.
+    """
+    return inactive.listing(division=division, min_kwh=min_kwh,
+                            include_explained=include_explained, limit=limit)
+
+
+@app.get("/inactive-meters/{consumer_no}", operation_id="getInactiveMeter",
+         summary="One inactive account's meter reads, order-register check and what a visit should establish")
+def inactive_one(consumer_no: str) -> dict:
+    out = inactive.one(consumer_no)
+    if out is None:
+        raise HTTPException(404, f"No inactive account {consumer_no} with a recording meter.")
+    return out
 
 
 @app.get("/screening/inspection-plan", operation_id="buildInspectionPlan",
