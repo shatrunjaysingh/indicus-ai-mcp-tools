@@ -229,3 +229,61 @@ def test_the_advocate_is_blind_read_only_and_inside_the_theft_agents_tools() -> 
     assert set(declared) == set(advocate[4])
     assert "not the recommendation" in advocate[5] or "not the recommendation" in skill.lower() or "do not see the recommendation" in skill
     assert '"objections"' in advocate[5]
+
+
+def test_three_kinds_of_referral_each_with_its_ladder_and_the_objection_kinds() -> None:
+    import discom_referrals as referrals
+
+    import discom_td as td
+
+    client = TestClient(app)
+    acct = td.RANKED[0].consumer_no
+    v = client.post("/restoration/referrals", params={
+        "consumer_no": acct, "action": "VERIFY_ROUTINE", "action_requested": "VERIFY_URGENT",
+        "grounds": "Consumption after disconnection with no order.", "exchange_ref": "EX-9",
+        "objection_kinds": "documented_reason, payments, nonsense"})
+    assert v.status_code == 200, v.text
+    assert v.json()["referral"]["kind"] == "verification" and v.json()["came_down_from"] == "VERIFY_URGENT"
+    assert v.json()["referral"]["objection_kinds"] == ["documented_reason", "payments"]
+    r = client.post("/td/actions", params={
+        "consumer_no": acct, "action": "NOTICE", "grounds": "Dues outstanding; notice not yet served."})
+    assert r.status_code == 200 and r.json()["referral"]["kind"] == "recovery"
+    assert client.get("/restoration/referrals").json()["ladder"] == referrals.KINDS["verification"]["ladder"]
+    assert client.get("/td/actions").json()["matched"] == 1
+    # A kind's ladder is its own: an inspection action is refused on a recovery step.
+    assert client.post("/td/actions", params={"consumer_no": acct, "action": "INSPECT_URGENT", "grounds": "x"}).status_code == 422
+    # A consumer the theft screening knows is not a TD account, and the other way round.
+    assert client.post("/td/actions", params={"consumer_no": "CM-5561093", "action": "NOTICE", "grounds": "x"}).status_code == 422
+    # The inspection queue does not show the other kinds.
+    assert all(x["kind"] == "inspection" for x in client.get("/inspections/referrals").json()["referrals"])
+
+
+def test_the_other_side_is_scored_by_what_the_visits_found() -> None:
+    s = outcomes.summary()["the_other_side"]
+    assert s["from_referral_review"] > 100 and s["released_as_asked"]["inspections"] > 0
+    kinds = s["by_objection_kind"]
+    # A documented reason that stood was right nearly every time; statistical objections far less.
+    assert kinds["documented_reason"]["objection_right_rate"] > 0.85
+    assert kinds["statistical"]["objection_right_rate"] < kinds["documented_reason"]["objection_right_rate"]
+    ladder = outcomes.ladder_proposal()["by_objection_kind"]
+    assert ladder["documented_reason"]["proposed_steps"] == 2
+    assert all(v["steps_now"] == 1 for v in ladder.values())
+    assert "ladder" in TestClient(app).get("/inspections/calibration").json()
+    # An outcome recorded after a referral with an exchange carries that exchange.
+    client = TestClient(app)
+    no = next(c.consumer_no for c in theft.RANKED
+              if c.consumer_no.startswith("MS-") and c.anomaly_risk < 100
+              and c.consumer_no not in outcomes.inspected_recently())
+    client.post("/inspections/referrals", params={
+        "consumer_no": no, "action": "METER_TEST", "action_requested": "INSPECT_ROUTINE",
+        "grounds": "x", "exchange_ref": "EX-77", "objection_kinds": "meter_fault"})
+    rec = client.post("/inspections/outcomes", params={"consumer_no": no, "result": "METER_FAULT"}).json()
+    assert rec["recorded"]["review"]["exchange_ref"] == "EX-77"
+    assert rec["recorded"]["review"]["objections_stood"] == ["meter_fault"]
+    assert outcomes.summary()["the_other_side"]["from_the_advocate"] >= 1
+
+
+def test_the_counter_case_load_register_reflects_its_surrender() -> None:
+    import discom_data as data
+    assert data.CONSUMERS["IN-7734021"]["sanctioned_load_kw"] == 100.0
+    assert theft.BY_NO["IN-7734021"].anomaly_risk == 0 and theft.BY_NO["IN-7734021"].risk_before_suppression == 22

@@ -47,6 +47,14 @@ LISTING: dict[str, tuple[str, str]] = {
         "Argues the consumer's side of a theft referral from the same records, blind to the recommendation, before the referral is released.",
         "The other side, built in: numbered objections each tied to a record, and nothing that is not on file. Runs inside the Theft agent's referral step; also usable on its own.",
     ),
+    "advocate-restoration": (
+        "Argues the consumer's side of a suspected illegal restoration from the same records, blind to the case, before a field verification is referred.",
+        "The other side, built in: a reconnection order, a payment that obliged restoration, a stuck register, an earlier visit. Runs inside the Illegal Restoration agent's referral step.",
+    ),
+    "advocate-recovery": (
+        "Argues the consumer's side before a recovery step is raised on a disconnected account: disputes, limitation, notices never served, a premises that is gone.",
+        "The other side, built in: numbered objections each tied to a record. Runs inside the TD Recovery agent's step.",
+    ),
     "survey": (
         "Reviews a field site survey — image detections, the OCR'd meter number and the surveyor's notes — and flags what contradicts your own records.",
         "Decides which of the vision service's detections are strong enough to act on, and cross-checks the meter number, reading and connection status with the DISCOM's data.",
@@ -142,6 +150,10 @@ def main(out: Path) -> None:
                 raise SystemExit(f"{tool}: a gated tool is a write")
             if not g["ladder"]:
                 raise SystemExit(f"{tool}: an empty ladder")
+            if not g.get("action"):
+                for rung in g["ladder"]:
+                    if rung != "NO_ACTION" and rung not in by_key[key]["tools"]:
+                        raise SystemExit(f"{tool}: ladder rung {rung} is not one of {key}'s tools")
 
     (out / "skills").mkdir(parents=True, exist_ok=True)
     for old in (out / "skills").glob("*.md"):

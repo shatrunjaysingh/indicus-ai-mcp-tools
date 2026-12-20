@@ -36,6 +36,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+import discom_referrals as referrals
 import discom_theft as theft
 
 SEED = 20260920
@@ -70,6 +71,24 @@ PILOT_URGENT_SHARE = 0.30
 # the calibration moves its weight at all, and on this many before it is
 # allowed the full movement.
 MIN_FIRED_TO_MOVE = 40
+
+#: The referral review of the score-led pilot: how often each kind of
+#: objection was raised, and how often it stood when the visit then found
+#: nothing (the objection was right) and when it booked a case (it was wrong).
+_REVIEW_RAISED = {
+    "documented_reason": 0.22, "prior_check": 0.10, "payments": 0.45, "meter_fault": 0.18,
+    "document": 0.12, "area_loss": 0.15, "statistical": 0.40,
+}
+_STOOD_WHEN_RIGHT = {  # P(objection stood | the visit found nothing or a meter fault)
+    "documented_reason": 0.85, "prior_check": 0.70, "payments": 0.55, "meter_fault": 0.65,
+    "document": 0.50, "area_loss": 0.60, "statistical": 0.60,
+}
+_STOOD_WHEN_WRONG = {  # P(objection stood | the visit booked a case)
+    "documented_reason": 0.08, "prior_check": 0.25, "payments": 0.45, "meter_fault": 0.30,
+    "document": 0.35, "area_loss": 0.55, "statistical": 0.55,
+}
+REVIEW_SHARE = 0.55
+MIN_STOOD_FOR_LADDER = 20
 FIRED_FOR_FULL_EFFECT = 150
 MAX_MOVE = 0.25
 RECENT_MONTHS = 6
@@ -92,6 +111,10 @@ class InspectionOutcome:
     notes: str
     source: str                       # generated | recorded
     recorded_by: str | None = None
+    #: The other side, where it was put before the referral: the exchange
+    #: reference, the action asked and entered, and the kinds of objection
+    #: that stood. The Q3 pilot's referral reviews are generated with it.
+    review: dict | None = None
 
     @property
     def booked(self) -> bool:
@@ -217,6 +240,22 @@ def _generate() -> list[InspectionOutcome]:
         _assign_results(rng, rows, h["theft_or_unauthorised_found"], h["assessed_value"])
         for r in rows:
             when = start + timedelta(days=rng.randrange(days))
+            review = None
+            if method == "score-led" and rng.random() < REVIEW_SHARE:
+                booked = r["result"] in BOOKED
+                raised = [k for k, p in _REVIEW_RAISED.items() if rng.random() < p]
+                stood = [k for k in raised
+                         if rng.random() < (_STOOD_WHEN_WRONG if booked else _STOOD_WHEN_RIGHT)[k]]
+                ladder = referrals.KINDS["inspection"]["ladder"]
+                idx = ladder.index(r["band"]) if r["band"] in ladder else 1
+                review = {
+                    "exchange_ref": f"REVIEW-{h['period']}-{len(out) + 1:04d}",
+                    "source": "referral review (vigilance officer)",
+                    "objections_raised": raised,
+                    "objections_stood": stood,
+                    "action_requested": r["band"],
+                    "action_released": ladder[min(idx + len(stood), len(ladder) - 1)],
+                }
             out.append(InspectionOutcome(
                 outcome_id=f"INS-{when.strftime('%y%m')}-{len(out) + 1:05d}",
                 consumer_no=r["no"], division=r["division"], category=r["category"],
@@ -224,6 +263,7 @@ def _generate() -> list[InspectionOutcome]:
                 score_at_selection=r["score"], band_at_selection=r["band"],
                 signals_at_selection=r["signals"], result=r["result"],
                 assessed_amount_inr=r["assessed"], notes="", source="generated",
+                review=review,
             ))
     out.sort(key=lambda o: o.inspected_on)
     return out
@@ -330,6 +370,15 @@ def record(consumer_no: str, result: str, assessed_amount_inr: float = 0.0,
         raise ValueError("An assessed amount goes with a booked case (THEFT_135 or UNAUTHORISED_USE_126).")
     when = date.fromisoformat(inspected_on) if inspected_on else _today()
     store = _read_store()
+    ref = referrals.latest_for(no, "inspection")
+    review = None
+    if ref and ref.get("exchange_ref"):
+        review = {
+            "exchange_ref": ref["exchange_ref"], "source": "the Advocate (platform exchange)",
+            "referral_id": ref["referral_id"],
+            "objections_raised": None, "objections_stood": list(ref.get("objection_kinds") or []),
+            "action_requested": ref["action_requested"], "action_released": ref["action"],
+        }
     outcome = InspectionOutcome(
         outcome_id=f"INS-{when.strftime('%y%m')}-R{len(store['recorded']) + 1:04d}",
         consumer_no=no, division=c.division, category=c.category,
@@ -338,7 +387,7 @@ def record(consumer_no: str, result: str, assessed_amount_inr: float = 0.0,
         score_at_selection=c.anomaly_risk, band_at_selection=c.recommended,
         signals_at_selection=list(c.signal_scores), result=key,
         assessed_amount_inr=round(float(assessed_amount_inr or 0.0), 2),
-        notes=notes.strip(), source="recorded", recorded_by=recorded_by,
+        notes=notes.strip(), source="recorded", recorded_by=recorded_by, review=review,
     )
     store["recorded"].append(asdict(outcome))
     _write_store(store)
@@ -410,6 +459,7 @@ def summary(division: str | None = None, method: str | None = None,
         "by_quarter": {p: _block([o for o in items if o.period == p])
                        for p in sorted({o.period for o in items})},
         "by_signal": _by_signal(items),
+        "the_other_side": _other_side(items),
         "recorded_through_api": len([o for o in items if o.source == "recorded"]),
         "recent_recorded": [asdict(o) for o in recent],
         "quotable": quotable,
@@ -419,6 +469,79 @@ def summary(division: str | None = None, method: str | None = None,
             "accessed, because each one cost the same. by_band_at_selection shows whether "
             "the score discriminates: urgent should book more often than routine. by_signal "
             "is the evidence for getSignalCalibration, not a judgement on any consumer."
+        ),
+    }
+
+
+def _other_side(items: list[InspectionOutcome]) -> dict:
+    """What the visits said about the objections that stood before them.
+
+    An objection that stood and the visit then found nothing was right; one
+    that stood and the visit booked a case was wrong. Both are counted per
+    kind, and the referrals the other side brought down are compared with
+    the ones it released."""
+    reviewed = [o for o in items if o.review]
+    by_kind: dict[str, dict] = {}
+    for k in referrals.OBJECTION_KINDS:
+        stood = [o for o in reviewed if k in (o.review.get("objections_stood") or [])]
+        if not stood:
+            continue
+        wrong = sum(1 for o in stood if o.booked)
+        reached = [o for o in stood if o.result != "NOT_ACCESSIBLE"]
+        right = sum(1 for o in reached if not o.booked)
+        by_kind[k] = {
+            "stood": len(stood),
+            "visit_found_nothing": right,
+            "visit_booked_a_case": wrong,
+            "objection_right_rate": _rate(right, len(reached)),
+            "objection_wrong_rate": _rate(wrong, len(reached)),
+        }
+    down = [o for o in reviewed if o.review.get("action_released") != o.review.get("action_requested")]
+    same = [o for o in reviewed if o.review.get("action_released") == o.review.get("action_requested")]
+    return {
+        "visits_with_the_other_side_on_record": len(reviewed),
+        "from_the_advocate": sum(1 for o in reviewed if "Advocate" in str(o.review.get("source", ""))),
+        "from_referral_review": sum(1 for o in reviewed if "review" in str(o.review.get("source", ""))),
+        "released_as_asked": _block(same),
+        "brought_down_and_still_visited": _block(down),
+        "by_objection_kind": by_kind,
+        "how_to_read": (
+            "A visit that went ahead after an objection stood is the test of that objection: "
+            "nothing found means the objection was right, a case booked means it was wrong. "
+            "The pilot's reviews were a vigilance officer's, recorded at referral; outcomes "
+            "recorded now carry the Advocate's exchange from the referral. by_objection_kind "
+            "is the evidence for the ladder proposal in getSignalCalibration."
+        ),
+    }
+
+
+def ladder_proposal(items: list[InspectionOutcome] | None = None) -> dict:
+    """How many steps each kind of objection should move an action, from what
+    the visits found: two for a kind that is usually right, one as now, none
+    for a kind that is usually wrong. A proposal; the platform moves one step
+    per objection until a ladder is approved."""
+    side = _other_side(rows() if items is None else items)
+    out = {}
+    for k, v in side["by_objection_kind"].items():
+        n, right = v["stood"], v["objection_right_rate"]
+        if n < MIN_STOOD_FOR_LADDER or right is None:
+            steps, grade, why = 1, "insufficient", f"stood on {n} visits; fewer than {MIN_STOOD_FOR_LADDER}"
+        elif right >= 0.75:
+            steps, grade, why = 2, "strong" if n >= 60 else "indicative", f"right {right * 100:.0f}% of the time on {n} visits"
+        elif right >= 0.45:
+            steps, grade, why = 1, "strong" if n >= 60 else "indicative", f"right {right * 100:.0f}% of the time on {n} visits"
+        else:
+            steps, grade, why = 0, "strong" if n >= 60 else "indicative", (
+                f"right only {right * 100:.0f}% of the time on {n} visits; an objection of this kind should not move the action")
+        out[k] = {"steps_now": 1, "proposed_steps": steps, "evidence": grade, "why": why, **v}
+    return {
+        "by_objection_kind": out,
+        "basis": f"{side['visits_with_the_other_side_on_record']} visits with the other side on record",
+        "note": (
+            "The platform brings an action down one step per objection the referee did not find "
+            "rebutted. These are the steps the outcomes propose per kind of objection. Applying "
+            "them is a decision for a named person and a change to the pack's ladder rules; "
+            "nothing here applies itself."
         ),
     }
 
@@ -572,6 +695,7 @@ def calibration() -> dict:
         "applied": cal or {"state": "none", "note": "Scores use the base weights."},
         "proposal": p,
         "effect_if_applied": _effect(p["multipliers"]),
+        "ladder": ladder_proposal(),
         "rules": [
             f"No weight moves by more than {int(MAX_MOVE * 100)}% in one calibration.",
             "Peer deviation (statistical comparison) can lose weight but never gain it.",

@@ -105,6 +105,17 @@ grounds fields, and the ladder the action comes down when an objection goes unan
 `seeds/export_discom_pack.py` writes that as the agent's `advocate` block and refuses an
 Advocate whose tools are not the acting agent's own reads.
 
+The same shape covers the other agents that act on a person: Illegal Restoration's
+`referForVerification` and TD Recovery's `issueRecoveryAction` (each with its own
+Advocate and ladder, `services/discom_referrals.py` holds all three kinds), and the
+CyberSecurity pack's `disableUser` on the Containment and Identity agents, argued by
+an Employee Advocate (`skills/cyber-employee-advocate.md`, `ADVOCATE` in
+`seeds/cyber.py`) and brought down a ladder of tools. Every Advocate tags its
+objections with a kind; the referral carries the kinds that stood; the outcome
+register links a visit to the referral before it and scores each kind by what the
+visit found (`the_other_side` on `getInspectionOutcomes`, `ladder` on
+`getSignalCalibration`).
+
 ## Seeding a demo
 
 `seeds/` builds the workspace, skills, agents and pipeline in the platform.

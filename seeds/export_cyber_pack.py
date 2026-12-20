@@ -53,8 +53,24 @@ def main(out: Path) -> None:
                 raise SystemExit(f"{name}: no skill file {path}")
         summary, about = cyber.LISTING[key]
         agents.append({"key": key, "name": name, "tier": tier, "family": family_of[key], "skills": list(slugs), "tools": list(tool_names),
-                       "prompt": prompt, "summary": summary, "about": about})
+                       "prompt": prompt, "summary": summary, "about": about,
+                       **({"advocate": cyber.ADVOCATE[key]} if cyber.ADVOCATE.get(key) else {})})
         skills.update(slugs)
+
+    by_key = {a["key"]: a for a in agents}
+    methods = {t["name"]: t["method"] for t in tools}
+    for key, adv in cyber.ADVOCATE.items():
+        other = by_key.get(adv["agent"])
+        if other is None:
+            raise SystemExit(f"{key}: advocate agent '{adv['agent']}' is not in the pack")
+        if not set(other["tools"]) <= set(by_key[key]["tools"]) or any(methods[n] != "GET" for n in other["tools"]):
+            raise SystemExit(f"{adv['agent']}: tools must be {key}'s own reads")
+        for tool, g in adv["gated_tools"].items():
+            if tool not in by_key[key]["tools"] or methods[tool] != "POST":
+                raise SystemExit(f"{key}: gated tool {tool} must be one of its writes")
+            for rung in g["ladder"]:
+                if rung != "NO_ACTION" and rung not in by_key[key]["tools"]:
+                    raise SystemExit(f"{tool}: ladder rung {rung} is not one of {key}'s tools")
 
     (out / "skills").mkdir(parents=True, exist_ok=True)
     for old in (out / "skills").glob("*.md"):

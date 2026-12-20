@@ -3,6 +3,8 @@ name: illegal-restoration-detection
 description: >
   Detect and prioritize potentially unauthorized restoration of electricity after a temporary or permanent disconnection by correlating executed disconnection events, meter readings, consumption, restoration orders, payments, work orders, and field evidence. modes: * portfolio * consumer * inspection_planning * verification
 allowed-tools:
+  - listVerificationReferrals
+  - referForVerification
   - buildRestorationTasks
   - exportRestorationCases
   - getBillingHistory
@@ -1949,3 +1951,22 @@ just not by sending an enforcement team.
 Separately, `flagged_but_paid_near_restart` counts accounts that paid shortly
 before consumption resumed. Scored down heavily rather than excluded, because
 the payment may have been for arrears rather than reconnection.
+
+---
+
+## The Referral, and the Other Side
+
+Everything above is reading. `referForVerification` is the one thing you do
+that touches a person: a disconnected account enters the verification queue
+with an action from a fixed ladder, top to bottom `VERIFY_URGENT`,
+`VERIFY_ROUTINE`, `RECONCILE_RECORDS`, `NO_ACTION`, and the grounds in two
+or three sentences naming the records.
+
+Before it lands, the platform puts the other side: a separate agent, which
+has not seen your case, argues the consumer's side from the same records
+and returns numbered objections; you answer each by number with the record
+your answer rests on; a referee decides whether each answer contradicts the
+objection on the record, and an objection not rebutted brings the action
+down one step. The tool's result carries the exchange. Report it in full,
+say that the other side was put and answered, and never say the consumer
+was treated fairly. A referral is a decision to look, never a finding.
