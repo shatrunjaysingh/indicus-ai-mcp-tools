@@ -295,7 +295,9 @@ TOOLS = [
           query={"consumer_no": "the consumer being referred, e.g. CM-5561093",
                  "action": "INSPECT_URGENT | INSPECT_ROUTINE | METER_TEST | MONITOR | NO_ACTION",
                  "grounds": "two or three sentences naming the records the action rests on",
-                 "referred_by": "who is referring"}),
+                 "referred_by": "who is referring",
+                 "exchange_ref": "leave empty: the platform fills in the Advocate exchange's reference",
+                 "action_requested": "leave empty: the platform fills in the action first asked for"}),
     _get("listInspectionReferrals",
          "The vigilance queue: referrals entered, latest first, each with the "
          "action, the action first requested where the other side brought it "
