@@ -29,6 +29,7 @@ import discom_theft as theft
 import discom_dt as dt
 import discom_inactive as inactive
 import discom_outcomes as outcomes
+import discom_referrals as referrals
 import csv
 import os
 from datetime import UTC, datetime
@@ -1429,6 +1430,29 @@ def record_outcome(consumer_no: str, result: str, assessed_amount_inr: float = 0
                                notes, method, recorded_by)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
+
+
+@app.post("/inspections/referrals", operation_id="referForInspection",
+          summary="Refer a screened consumer to the vigilance wing with an action and the grounds")
+def refer_for_inspection(consumer_no: str, action: str, grounds: str, referred_by: str = "",
+                         exchange_ref: str = "", action_requested: str = "") -> dict:
+    """The one write that touches a person: the consumer enters the vigilance
+    queue with INSPECT_URGENT, INSPECT_ROUTINE, METER_TEST, MONITOR or
+    NO_ACTION and the grounds on the record. The platform puts the other side
+    before this lands, and may bring the action down a step; `exchange_ref`
+    and `action_requested` carry that. A referral is a decision to look, never
+    a finding.
+    """
+    try:
+        return referrals.refer(consumer_no, action, grounds, referred_by, exchange_ref, action_requested)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@app.get("/inspections/referrals", operation_id="listInspectionReferrals",
+         summary="The vigilance queue: referrals entered, latest first")
+def inspection_referrals(division: str | None = None, limit: int = 25) -> dict:
+    return referrals.listing(division=division, limit=limit)
 
 
 @app.get("/inspections/calibration", operation_id="getSignalCalibration",
