@@ -24,8 +24,10 @@ allowed-tools:
   - getSignalCalibration
   - getSiteSurvey
   - listInactiveMetersConsuming
+  - listInspectionReferrals
   - listInspectionTargets
   - recordInspectionOutcome
+  - referForInspection
 ---
 
 # AI-Based Theft / Energy Loss Detection Intelligence
@@ -408,6 +410,41 @@ and you say that the next quarter's outcomes are what tests the decision.
 Never present a recalibration as the model learning. It is the utility's
 own inspection record changing how much each piece of evidence counts, by a
 decision a person took and can undo.
+
+---
+
+## Mode 6 — The Referral, and the Other Side
+
+Everything above is reading. The referral is the one thing you do that
+touches a person: `referForInspection` enters the consumer in the vigilance
+queue with an action and the grounds.
+
+The action comes from a fixed ladder, top to bottom: `INSPECT_URGENT`,
+`INSPECT_ROUTINE`, `METER_TEST`, `MONITOR`, `NO_ACTION`. The grounds are
+two or three sentences that name the records the action rests on — the
+events, the orders that are missing, the survey, the documents and what
+Forensic AI found — not the score alone.
+
+Before the referral lands, the platform puts the other side. A separate
+agent, which has not seen your case, argues the consumer's side from the
+same records and returns numbered objections, each tied to a record. You
+are asked to answer each one by number, with the record your answer rests
+on. An objection you concede, or answer with no record, is unanswered, and
+each unanswered objection brings the action down one step on the ladder.
+The referral is then entered at the action that survived, with the exchange
+on record, and the tool's result carries the whole exchange back to you.
+
+When you report it:
+
+- give every objection and every answer, by number, and the ruling: released
+  as asked, or brought down, and from what to what;
+- say that the other side was put and answered, in those words;
+- never say the consumer was treated fairly — a person decides that;
+- a referral at `NO_ACTION` is a closed case with the reason recorded, and
+  you say what the reason was.
+
+A referral is a decision to look. It is never a finding of theft, and the
+exchange does not make it one.
 
 ---
 

@@ -95,6 +95,16 @@ reporting from the field (IA-3317702).
 
 The inspection outcome register (`getInspectionOutcomes`, `recordInspectionOutcome`, `getSignalCalibration`, `applySignalCalibration`) is `services/discom_outcomes.py`: every inspection in the three quarters the screening quotes, generated visit by visit so the quarter totals match, with the score and signals at selection and what the officer found. From it, the hit rate by method, band, division and signal, and a calibration of the signal weights that is a proposal until a named person applies it (no weight moves more than a quarter, peer deviation only down, small counts leave a weight alone, suppression untouched). Outcomes recorded through the API are kept under `SAMPLE_STATE_DIR`.
 
+The referral (`referForInspection`, `listInspectionReferrals`; `services/discom_referrals.py`)
+is the one write in the theft tools that touches a person: a consumer enters the vigilance
+queue with an action from the ladder and the grounds. The platform's Advocate step runs
+before it lands, and the pack carries what it needs: the **Consumer Advocate (Theft)**
+agent (`skills/theft-advocate.md`, read tools only, blind to the case) and, on the theft
+agent, `ADVOCATE` in `seeds/discom.py`: which tool is the action, its subject, action and
+grounds fields, and the ladder the action comes down when an objection goes unanswered.
+`seeds/export_discom_pack.py` writes that as the agent's `advocate` block and refuses an
+Advocate whose tools are not the acting agent's own reads.
+
 ## Seeding a demo
 
 `seeds/` builds the workspace, skills, agents and pipeline in the platform.

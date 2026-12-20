@@ -181,3 +181,51 @@ def test_the_routes_are_tools() -> None:
     assert out["filters_applied"]["division"] == "Pune Rural"
     assert out["quotable"] and "Score-led" in out["quotable"]
     assert TestClient(app).get("/inspections/outcomes", params={"method": "guess"}).status_code == 422
+
+
+def test_a_referral_is_the_one_write_that_touches_a_person() -> None:
+    import discom_referrals as referrals
+
+    client = TestClient(app)
+    r = client.post("/inspections/referrals", params={
+        "consumer_no": "cm-5561093", "action": "inspect_urgent",
+        "grounds": "Three tamper events with no work order; cold rooms running at the 25 Aug survey; "
+                   "receipt and photograph edited per Forensic AI.",
+        "referred_by": "Theft/Anomaly agent", "exchange_ref": "EX-1", "action_requested": "INSPECT_URGENT"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["referral"]["action"] == "INSPECT_URGENT" and body["came_down_from"] is None
+    assert body["referral"]["division"] == "Pune Rural"
+    assert "never a finding" in body["note"]
+    down = client.post("/inspections/referrals", params={
+        "consumer_no": "IN-7734021", "action": "NO_ACTION", "action_requested": "INSPECT_ROUTINE",
+        "grounds": "Approved load surrender LS/2025/1188 explains the drop.", "exchange_ref": "EX-2"}).json()
+    assert down["came_down_from"] == "INSPECT_ROUTINE" and down["referral"]["action"] == "NO_ACTION"
+    queue = client.get("/inspections/referrals", params={"division": "Pune Rural"}).json()
+    assert queue["matched"] == 2 and queue["referrals"][0]["consumer_no"] == "IN-7734021"
+    assert queue["ladder"] == referrals.LADDER
+    for bad in ({"consumer_no": "ZZ-1", "action": "MONITOR", "grounds": "x"},
+                {"consumer_no": "CM-5561093", "action": "ARREST", "grounds": "x"},
+                {"consumer_no": "CM-5561093", "action": "MONITOR", "grounds": " "}):
+        assert client.post("/inspections/referrals", params=bad).status_code == 422
+
+
+def test_the_advocate_is_blind_read_only_and_inside_the_theft_agents_tools() -> None:
+    import re
+    sys.path.insert(0, str(ROOT / "seeds"))
+    import discom as seed
+
+    agents = {a[0]: a for a in seed.AGENTS}
+    theft, advocate = agents["theft"], agents["advocate"]
+    assert set(advocate[4]) <= set(theft[4])
+    methods = {t["name"]: t["method"] for t in seed.TOOLS}
+    assert all(methods[n] == "GET" for n in advocate[4])
+    assert "referForInspection" in theft[4] and methods["referForInspection"] == "POST"
+    gated = seed.ADVOCATE["theft"]["gated_tools"]["referForInspection"]
+    import discom_referrals as referrals
+    assert gated["ladder"] == referrals.LADDER
+    skill = (ROOT / "skills" / "theft-advocate.md").read_text()
+    declared = re.findall(r"^\s+-\s+(\S+)\s*$", skill.split("---")[1], re.MULTILINE)
+    assert set(declared) == set(advocate[4])
+    assert "not the recommendation" in advocate[5] or "not the recommendation" in skill.lower() or "do not see the recommendation" in skill
+    assert '"objections"' in advocate[5]

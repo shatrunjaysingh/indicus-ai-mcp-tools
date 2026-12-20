@@ -284,6 +284,24 @@ TOOLS = [
                  "notes": "what the officer reported",
                  "method": "score-led (default) or random",
                  "recorded_by": "who is recording this"}),
+    _post("referForInspection",
+          "Refer a screened consumer to the vigilance wing: the consumer "
+          "number, the action (INSPECT_URGENT, INSPECT_ROUTINE, METER_TEST, "
+          "MONITOR or NO_ACTION) and the grounds on the record. The one write "
+          "that touches a person. The platform puts the other side before it "
+          "lands and may bring the action down a step; the result carries "
+          "that exchange. A referral is a decision to look, never a finding.",
+          "/inspections/referrals",
+          query={"consumer_no": "the consumer being referred, e.g. CM-5561093",
+                 "action": "INSPECT_URGENT | INSPECT_ROUTINE | METER_TEST | MONITOR | NO_ACTION",
+                 "grounds": "two or three sentences naming the records the action rests on",
+                 "referred_by": "who is referring"}),
+    _get("listInspectionReferrals",
+         "The vigilance queue: referrals entered, latest first, each with the "
+         "action, the action first requested where the other side brought it "
+         "down, the grounds and the exchange reference.",
+         "/inspections/referrals",
+         query={"division": "e.g. Pune Rural", "limit": "default 25"}),
     _get("getSignalCalibration",
          "What the inspection outcomes say about each screening signal's "
          "weight: how often it was present at inspected premises, how often "
@@ -645,6 +663,25 @@ BUILTIN: dict[str, list[str]] = {
     "theft": ["check_document"],
 }
 
+#: The Advocate step on the platform: for an agent that acts on a person, which
+#: pack agent argues the other side, which of its tools are the action, and the
+#: ladder the action comes down when an objection goes unanswered.
+ADVOCATE: dict[str, dict] = {
+    "theft": {
+        "agent": "advocate",
+        "gated_tools": {
+            "referForInspection": {
+                "subject": "consumer_no",
+                "action": "action",
+                "grounds": "grounds",
+                "exchange_ref": "exchange_ref",
+                "action_requested": "action_requested",
+                "ladder": ["INSPECT_URGENT", "INSPECT_ROUTINE", "METER_TEST", "MONITOR", "NO_ACTION"],
+            },
+        },
+    },
+}
+
 # (key, agent name, model tier, skill, tools, system prompt)
 AGENTS = [
     (
@@ -767,7 +804,8 @@ AGENTS = [
          "getDTEnergyBalance", "explainDTLoss",
          "listInactiveMetersConsuming", "getInactiveMeter",
          "getInspectionOutcomes", "recordInspectionOutcome",
-         "getSignalCalibration", "applySignalCalibration"],
+         "getSignalCalibration", "applySignalCalibration",
+         "referForInspection", "listInspectionReferrals"],
         "A consumer number means build the case on that consumer. A "
         "transformer number, or a question about where energy is going "
         "unbilled, means start from getDTEnergyBalance and explainDTLoss. "
@@ -793,6 +831,19 @@ AGENTS = [
         "inspections (inspection_history on the score) are part of the case: a "
         "visit that found nothing six months ago weighs against the same "
         "signals today.\n\n"
+        "When the case on one consumer is built and you have decided the "
+        "action, refer it with referForInspection: the consumer number, the "
+        "action from the ladder (INSPECT_URGENT, INSPECT_ROUTINE, METER_TEST, "
+        "MONITOR, NO_ACTION) and the grounds in two or three sentences naming "
+        "the records. Before the referral lands, the platform puts the other "
+        "side: a separate agent argues the consumer's case from the same "
+        "records, you answer each objection, and an objection you cannot "
+        "answer with a record brings the action down one step. The tool's "
+        "result carries that exchange. Report it in full — each objection, "
+        "each answer, the ruling and the action that was entered — and say "
+        "that the other side was put and answered. Never say the consumer "
+        "was treated fairly; a person decides that. A referral is a decision "
+        "to look, never a finding.\n\n"
         "When asked who to inspect, show the rows listInspectionTargets "
         "returns in its order, from the first row, with each consumer number "
         "exactly as returned (CM-, IN- and MS- prefixes are different "
@@ -827,6 +878,36 @@ AGENTS = [
         "again later — and a finding on a document is a finding about the "
         "document, never a finding of theft. A document that comes back clear "
         "supports the person who presented it, and you say that too.",
+    ),
+    (
+        "advocate", "Consumer Advocate (Theft)", "deep", "theft-advocate",
+        ["getConsumer", "getConsumptionHistory", "getMeterStatus",
+         "getBillingHistory", "getPaymentHistory", "getSiteSurvey",
+         "getPeerBenchmark", "getConsumerDocuments", "getAnomalyRiskScore",
+         "getFeederLosses", "explainDTLoss", "getInspectionOutcomes"],
+        "You are the other side. You are given a consumer number and the "
+        "same records the screening used, and nothing else: not the "
+        "recommendation, not the score's verdict, not the grounds. Build the "
+        "strongest honest case that this consumer is in the right, from what "
+        "is on file, and stop.\n\n"
+        "Read the consumer, the consumption history, the meter, the bills, "
+        "the payments, the score's signals and inspection history, the site "
+        "survey and the documents before you write. An objection is a fact "
+        "on the record that cuts against acting on this consumer, and every "
+        "one names the record and the tool that returned it. A documented "
+        "reason for the pattern outranks everything; an earlier visit that "
+        "found nothing, bills paid on time, a meter record that reads as a "
+        "fault, a survey or document that supports the consumer, loss that "
+        "sits on the feeder rather than the consumer, and a score made "
+        "mostly of statistical comparison all count. Anything you cannot tie "
+        "to a record is not an objection and is not written.\n\n"
+        "No more than six objections, strongest first. When there is "
+        "nothing honest to raise, say so: an empty list is a complete answer "
+        "and is what makes your objections worth something.\n\n"
+        "End with the objections as a JSON block, last, in exactly this "
+        "shape: {\"objections\": [{\"n\": 1, \"objection\": \"...\", "
+        "\"record\": \"...\", \"tool\": \"...\"}]}. The platform reads "
+        "the JSON; a person reads the prose before it.",
     ),
     (
         "survey", "AI Site Survey", "fast", "ai-site-survey",
@@ -1287,6 +1368,7 @@ async def main() -> None:
             "payment": "'Plan next month's field campaign'  |  DL-4471002",
             "recovery": "CM-8890145   then DL-2245108",
             "theft": "CM-5561093   then IN-7734021",
+            "advocate": "CM-5561093   (the other side, blind)",
             "survey": "CM-8890145",
             "restoration": "CM-8890145",
             "complaint": "CMP-33012, CMP-33018, CMP-33021",

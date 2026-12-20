@@ -43,6 +43,10 @@ LISTING: dict[str, tuple[str, str]] = {
         "Screens metering and billing data for theft, tampering and bypass, and gives each consumer a risk score with the evidence behind it.",
         "Moves enforcement from random to intelligence-led inspection. Feeder loss alone is never treated as evidence against a consumer.",
     ),
+    "advocate": (
+        "Argues the consumer's side of a theft referral from the same records, blind to the recommendation, before the referral is released.",
+        "The other side, built in: numbered objections each tied to a record, and nothing that is not on file. Runs inside the Theft agent's referral step; also usable on its own.",
+    ),
     "survey": (
         "Reviews a field site survey — image detections, the OCR'd meter number and the surveyor's notes — and flags what contradicts your own records.",
         "Decides which of the vision service's detections are strong enough to act on, and cross-checks the meter number, reading and connection status with the DISCOM's data.",
@@ -120,8 +124,24 @@ def main(out: Path) -> None:
             "tools": list(tool_names), "prompt": prompt,
             "summary": summary, "about": about,
             **({"builtin": list(discom.BUILTIN[key])} if discom.BUILTIN.get(key) else {}),
+            **({"advocate": discom.ADVOCATE[key]} if discom.ADVOCATE.get(key) else {}),
         })
         skills.update(slugs)
+
+    by_key = {a["key"]: a for a in agents}
+    for key, adv in discom.ADVOCATE.items():
+        other = by_key.get(adv["agent"])
+        if other is None:
+            raise SystemExit(f"{key}: advocate agent '{adv['agent']}' is not in the pack")
+        if not set(other["tools"]) <= set(by_key[key]["tools"]):
+            raise SystemExit(f"{adv['agent']}: tools outside {key}'s own: {set(other['tools']) - set(by_key[key]['tools'])}")
+        for tool, g in adv["gated_tools"].items():
+            if tool not in by_key[key]["tools"]:
+                raise SystemExit(f"{key}: gated tool {tool} is not one of its tools")
+            if any(t["name"] == tool and t["method"] != "POST" for t in tools):
+                raise SystemExit(f"{tool}: a gated tool is a write")
+            if not g["ladder"]:
+                raise SystemExit(f"{tool}: an empty ladder")
 
     (out / "skills").mkdir(parents=True, exist_ok=True)
     for old in (out / "skills").glob("*.md"):
