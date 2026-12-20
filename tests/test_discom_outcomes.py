@@ -233,7 +233,6 @@ def test_the_advocate_is_blind_read_only_and_inside_the_theft_agents_tools() -> 
 
 def test_three_kinds_of_referral_each_with_its_ladder_and_the_objection_kinds() -> None:
     import discom_referrals as referrals
-
     import discom_td as td
 
     client = TestClient(app)
