@@ -264,9 +264,11 @@ TOOLS = [
     _get("getInspectionOutcomes",
          "Every vigilance inspection on record and the hit rate by selection "
          "method (score-led against route-based), by band at selection, by "
-         "division, by quarter and by signal. The number a utility can quote "
-         "from its own records. Optional division, method (random|score-led), "
-         "since (ISO date).",
+         "division, by quarter and by signal; and the other side scored "
+         "(the_other_side): visits released as asked against brought down and "
+         "still made, and by kind of objection how often the visit then found "
+         "nothing. The numbers a utility can quote from its own records. "
+         "Optional division, method (random|score-led), since (ISO date).",
          "/inspections/outcomes",
          query={"division": "e.g. Pune Rural", "method": "random or score-led",
                 "since": "ISO date, e.g. 2026-07-01"}),
@@ -352,7 +354,9 @@ TOOLS = [
          "weight: how often it was present at inspected premises, how often "
          "those visits booked a case against other signalled premises, the "
          "current and proposed weight with the evidence grade, and what would "
-         "move in the ranked list if applied. A proposal; changes nothing.",
+         "move in the ranked list if applied; and the ladder: how many steps "
+         "each kind of objection has earned from the visits that followed it, "
+         "with the evidence grade. A proposal; changes nothing.",
          "/inspections/calibration"),
     _post("applySignalCalibration",
           "Apply the proposed signal weights to the screening on a named "
@@ -908,6 +912,13 @@ AGENTS = [
         "that the other side was put and answered. Never say the consumer "
         "was treated fairly; a person decides that. A referral is a decision "
         "to look, never a finding.\n\n"
+        "Asked how often the other side was right, or whether its objections "
+        "hold up, answer from the register, not the queue: getInspectionOutcomes "
+        "(the_other_side: visits released as asked against visits brought "
+        "down and still made, and by kind of objection how often the visit "
+        "then found nothing) and getSignalCalibration (ladder: the steps each "
+        "kind has earned, a proposal). Quote the rates with their counts and "
+        "say which are the pilot's and which came through the exchange.\n\n"
         "When asked who to inspect, show the rows listInspectionTargets "
         "returns in its order, from the first row, with each consumer number "
         "exactly as returned (CM-, IN- and MS- prefixes are different "
@@ -963,13 +974,22 @@ AGENTS = [
         "found nothing, bills paid on time, a meter record that reads as a "
         "fault, a survey or document that supports the consumer, loss that "
         "sits on the feeder rather than the consumer, and a score made "
-        "mostly of statistical comparison all count. Anything you cannot tie "
-        "to a record is not an objection and is not written.\n\n"
+        "mostly of statistical comparison all count. Each objection carries "
+        "its kind, one of: documented_reason (a load change, a surrender, an "
+        "order that explains the pattern), prior_check (an earlier visit or "
+        "test that found nothing), payments (bills on actual reads, paid on "
+        "time), meter_fault (a meter record that reads as a fault), document "
+        "(a receipt, photograph or certificate on file), area_loss (loss that "
+        "sits on the feeder or transformer, not the consumer), statistical "
+        "(the score rests on comparison with peers), authorised_change, "
+        "absence, other. Anything you cannot tie to a record is not an "
+        "objection and is not written.\n\n"
         "No more than six objections, strongest first. When there is "
         "nothing honest to raise, say so: an empty list is a complete answer "
         "and is what makes your objections worth something.\n\n"
         "End with the objections as a JSON block, last, in exactly this "
-        "shape: {\"objections\": [{\"n\": 1, \"objection\": \"...\", "
+        "shape: {\"objections\": [{\"n\": 1, \"kind\": \"documented_reason\", "
+        "\"objection\": \"...\", "
         "\"record\": \"...\", \"tool\": \"...\"}]}. The platform reads "
         "the JSON; a person reads the prose before it.",
     ),
