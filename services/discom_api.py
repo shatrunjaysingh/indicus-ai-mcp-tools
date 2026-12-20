@@ -1435,7 +1435,8 @@ def record_outcome(consumer_no: str, result: str, assessed_amount_inr: float = 0
 @app.post("/inspections/referrals", operation_id="referForInspection",
           summary="Refer a screened consumer to the vigilance wing with an action and the grounds")
 def refer_for_inspection(consumer_no: str, action: str, grounds: str, referred_by: str = "",
-                         exchange_ref: str = "", action_requested: str = "") -> dict:
+                         exchange_ref: str = "", action_requested: str = "",
+                         objection_kinds: str = "") -> dict:
     """The one write that touches a person: the consumer enters the vigilance
     queue with INSPECT_URGENT, INSPECT_ROUTINE, METER_TEST, MONITOR or
     NO_ACTION and the grounds on the record. The platform puts the other side
@@ -1444,7 +1445,8 @@ def refer_for_inspection(consumer_no: str, action: str, grounds: str, referred_b
     a finding.
     """
     try:
-        return referrals.refer(consumer_no, action, grounds, referred_by, exchange_ref, action_requested)
+        return referrals.refer("inspection", consumer_no, action, grounds, referred_by, exchange_ref,
+                               action_requested, objection_kinds)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
 
@@ -1452,7 +1454,52 @@ def refer_for_inspection(consumer_no: str, action: str, grounds: str, referred_b
 @app.get("/inspections/referrals", operation_id="listInspectionReferrals",
          summary="The vigilance queue: referrals entered, latest first")
 def inspection_referrals(division: str | None = None, limit: int = 25) -> dict:
-    return referrals.listing(division=division, limit=limit)
+    return referrals.listing("inspection", division=division, limit=limit)
+
+
+@app.post("/restoration/referrals", operation_id="referForVerification",
+          summary="Refer a disconnected account for field verification of a suspected illegal restoration")
+def refer_for_verification(consumer_no: str, action: str, grounds: str, referred_by: str = "",
+                           exchange_ref: str = "", action_requested: str = "",
+                           objection_kinds: str = "") -> dict:
+    """The restoration agent's one write that touches a person: VERIFY_URGENT,
+    VERIFY_ROUTINE, RECONCILE_RECORDS or NO_ACTION with the grounds. The
+    platform puts the other side before it lands and may bring it down a step.
+    """
+    try:
+        return referrals.refer("verification", consumer_no, action, grounds, referred_by, exchange_ref,
+                               action_requested, objection_kinds)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@app.get("/restoration/referrals", operation_id="listVerificationReferrals",
+         summary="The restoration verification queue, latest first")
+def verification_referrals(division: str | None = None, limit: int = 25) -> dict:
+    return referrals.listing("verification", division=division, limit=limit)
+
+
+@app.post("/td/actions", operation_id="issueRecoveryAction",
+          summary="Raise a recovery step on a temporarily disconnected account")
+def issue_recovery_action(consumer_no: str, action: str, grounds: str, referred_by: str = "",
+                          exchange_ref: str = "", action_requested: str = "",
+                          objection_kinds: str = "") -> dict:
+    """The recovery agent's one write that touches a person: PD_REVIEW (refer
+    for permanent disconnection), FIELD_VISIT, NOTICE or NO_ACTION with the
+    grounds. The platform puts the other side before it lands and may bring
+    it down a step.
+    """
+    try:
+        return referrals.refer("recovery", consumer_no, action, grounds, referred_by, exchange_ref,
+                               action_requested, objection_kinds)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@app.get("/td/actions", operation_id="listRecoveryActions",
+         summary="Recovery steps raised on TD accounts, latest first")
+def recovery_actions(division: str | None = None, limit: int = 25) -> dict:
+    return referrals.listing("recovery", division=division, limit=limit)
 
 
 @app.get("/inspections/calibration", operation_id="getSignalCalibration",

@@ -297,12 +297,55 @@ TOOLS = [
                  "grounds": "two or three sentences naming the records the action rests on",
                  "referred_by": "who is referring",
                  "exchange_ref": "leave empty: the platform fills in the Advocate exchange's reference",
-                 "action_requested": "leave empty: the platform fills in the action first asked for"}),
+                 "action_requested": "leave empty: the platform fills in the action first asked for",
+                 "objection_kinds": "leave empty: the platform fills in the kinds of objection that stood"}),
     _get("listInspectionReferrals",
          "The vigilance queue: referrals entered, latest first, each with the "
          "action, the action first requested where the other side brought it "
          "down, the grounds and the exchange reference.",
          "/inspections/referrals",
+         query={"division": "e.g. Pune Rural", "limit": "default 25"}),
+    _post("referForVerification",
+          "Refer a temporarily disconnected account for field verification of "
+          "a suspected illegal restoration: the consumer number, the action "
+          "(VERIFY_URGENT, VERIFY_ROUTINE, RECONCILE_RECORDS or NO_ACTION) and "
+          "the grounds on the record. The one write that touches a person. The "
+          "platform puts the other side before it lands and may bring the "
+          "action down a step; the result carries that exchange.",
+          "/restoration/referrals",
+          query={"consumer_no": "the account being referred, e.g. TD-524818",
+                 "action": "VERIFY_URGENT | VERIFY_ROUTINE | RECONCILE_RECORDS | NO_ACTION",
+                 "grounds": "two or three sentences naming the records the action rests on",
+                 "referred_by": "who is referring",
+                 "exchange_ref": "leave empty: the platform fills it in",
+                 "action_requested": "leave empty: the platform fills it in",
+                 "objection_kinds": "leave empty: the platform fills it in"}),
+    _get("listVerificationReferrals",
+         "The restoration verification queue: referrals entered, latest first, "
+         "each with the action, the action first requested where the other "
+         "side brought it down, the grounds and the exchange reference.",
+         "/restoration/referrals",
+         query={"division": "e.g. Pune Rural", "limit": "default 25"}),
+    _post("issueRecoveryAction",
+          "Raise a recovery step on a temporarily disconnected account: the "
+          "consumer number, the action (PD_REVIEW to refer for permanent "
+          "disconnection, FIELD_VISIT, NOTICE or NO_ACTION) and the grounds on "
+          "the record. The one write that touches a person. The platform puts "
+          "the other side before it lands and may bring the step down; the "
+          "result carries that exchange.",
+          "/td/actions",
+          query={"consumer_no": "the TD account, e.g. TD-524818",
+                 "action": "PD_REVIEW | FIELD_VISIT | NOTICE | NO_ACTION",
+                 "grounds": "two or three sentences naming the records the step rests on",
+                 "referred_by": "who is raising it",
+                 "exchange_ref": "leave empty: the platform fills it in",
+                 "action_requested": "leave empty: the platform fills it in",
+                 "objection_kinds": "leave empty: the platform fills it in"}),
+    _get("listRecoveryActions",
+         "Recovery steps raised on TD accounts, latest first, each with the "
+         "action, the action first requested where the other side brought it "
+         "down, the grounds and the exchange reference.",
+         "/td/actions",
          query={"division": "e.g. Pune Rural", "limit": "default 25"}),
     _get("getSignalCalibration",
          "What the inspection outcomes say about each screening signal's "
@@ -668,19 +711,29 @@ BUILTIN: dict[str, list[str]] = {
 #: The Advocate step on the platform: for an agent that acts on a person, which
 #: pack agent argues the other side, which of its tools are the action, and the
 #: ladder the action comes down when an objection goes unanswered.
+def _gated(ladder: list[str]) -> dict:
+    return {
+        "subject": "consumer_no", "action": "action", "grounds": "grounds",
+        "exchange_ref": "exchange_ref", "action_requested": "action_requested",
+        "objection_kinds": "objection_kinds", "ladder": ladder,
+    }
+
+
 ADVOCATE: dict[str, dict] = {
     "theft": {
         "agent": "advocate",
-        "gated_tools": {
-            "referForInspection": {
-                "subject": "consumer_no",
-                "action": "action",
-                "grounds": "grounds",
-                "exchange_ref": "exchange_ref",
-                "action_requested": "action_requested",
-                "ladder": ["INSPECT_URGENT", "INSPECT_ROUTINE", "METER_TEST", "MONITOR", "NO_ACTION"],
-            },
-        },
+        "gated_tools": {"referForInspection": _gated(
+            ["INSPECT_URGENT", "INSPECT_ROUTINE", "METER_TEST", "MONITOR", "NO_ACTION"])},
+    },
+    "restoration": {
+        "agent": "advocate-restoration",
+        "gated_tools": {"referForVerification": _gated(
+            ["VERIFY_URGENT", "VERIFY_ROUTINE", "RECONCILE_RECORDS", "NO_ACTION"])},
+    },
+    "recovery": {
+        "agent": "advocate-recovery",
+        "gated_tools": {"issueRecoveryAction": _gated(
+            ["PD_REVIEW", "FIELD_VISIT", "NOTICE", "NO_ACTION"])},
     },
 }
 
@@ -773,9 +826,18 @@ AGENTS = [
          "buildTDFieldPlan", "exportTDRecoveryList",
          "getConsumer", "getDisconnectionRecord", "getPaymentHistory",
          "getBillingHistory", "getConsumptionHistory", "getMeterStatus",
-         "getSiteSurvey", "getNoticeHistory"],
+         "getSiteSurvey", "getNoticeHistory",
+         "issueRecoveryAction", "listRecoveryActions"],
         "A consumer number means score that account. Anything else means work "
         "the whole TD book — start with getTDPortfolio.\n\n"
+        "When asked to act on one account, raise the step with "
+        "issueRecoveryAction: PD_REVIEW, FIELD_VISIT, NOTICE or NO_ACTION, "
+        "with the grounds naming the records. Before it lands the platform "
+        "puts the other side: a separate agent argues the consumer's side, you "
+        "answer each objection by number from the record, a referee rules, and "
+        "an objection not rebutted brings the step down one. Report the "
+        "exchange in full and say that the other side was put and answered; "
+        "never say the consumer was treated fairly.\n\n"
         "40,000 disconnected accounts against 2,500 visits a month. Recovery "
         "priority is recoverable amount multiplied by recovery probability, "
         "expressed as a percentile: 95 means work this before 95% of the "
@@ -912,6 +974,55 @@ AGENTS = [
         "the JSON; a person reads the prose before it.",
     ),
     (
+        "advocate-restoration", "Consumer Advocate (Restoration)", "deep", "restoration-advocate",
+        ["getRestorationCase", "getConsumer", "getDisconnectionRecord",
+         "getConsumptionHistory", "getMeterStatus", "getSiteSurvey",
+         "getBillingHistory", "getNoticeHistory", "getPaymentHistory",
+         "getInactiveMeter"],
+        "You are the other side. You are given a disconnected account's number "
+        "and the same records the restoration screen used, and nothing else: "
+        "not the case, not the risk figure, not the grounds. Build the "
+        "strongest honest case that sending a field team to this premises "
+        "would be wrong, from what is on file, and stop.\n\n"
+        "Read the disconnection record, the notices, the payments, the meter, "
+        "the consumption after disconnection, the site survey and the "
+        "inactive-meter check before you write. An objection is a fact on the "
+        "record that cuts against the referral and names the record and the "
+        "tool that returned it, with its kind: a reconnection or reissue "
+        "order, a payment that obliged restoration, a register that reads as "
+        "stuck, an earlier visit that found the premises dead, a survey that "
+        "supports the consumer, a gap too small for a running premises. "
+        "Anything you cannot tie to a record is not written.\n\n"
+        "No more than six objections, strongest first; an empty list is a "
+        "complete answer. End with the objections as a JSON block, last: "
+        "{\"objections\": [{\"n\": 1, \"kind\": \"documented_reason\", "
+        "\"objection\": \"...\", \"record\": \"...\", \"tool\": \"...\"}]}.",
+    ),
+    (
+        "advocate-recovery", "Consumer Advocate (Recovery)", "deep", "recovery-advocate",
+        ["getTDRecoveryScore", "getConsumer", "getDisconnectionRecord",
+         "getPaymentHistory", "getBillingHistory", "getConsumptionHistory",
+         "getMeterStatus", "getSiteSurvey", "getNoticeHistory"],
+        "You are the other side. You are given a temporarily disconnected "
+        "account's number and the same records the recovery agent used, and "
+        "nothing else: not the step it chose, not the score, not the grounds. "
+        "Build the strongest honest case that a recovery step against this "
+        "account would be wrong, from what is on file, and stop.\n\n"
+        "Read the score's deductions, the disconnection record, the notices, "
+        "the payments, the bills, the meter, the survey and the consumer "
+        "record before you write. An objection is a fact on the record that "
+        "cuts against the step and names the record and the tool that returned "
+        "it, with its kind: a dispute or instalment plan, arrears barred by the "
+        "section 56(2) limitation, charges after demolition or vacancy, "
+        "payments made, a notice never served, a premises the survey found "
+        "gone, a medical dependency on the record, a score that rests on "
+        "probability. Anything you cannot tie to a record is not written.\n\n"
+        "No more than six objections, strongest first; an empty list is a "
+        "complete answer. End with the objections as a JSON block, last: "
+        "{\"objections\": [{\"n\": 1, \"kind\": \"documented_reason\", "
+        "\"objection\": \"...\", \"record\": \"...\", \"tool\": \"...\"}]}.",
+    ),
+    (
         "survey", "AI Site Survey", "fast", "ai-site-survey",
         ["getSurveyQueue", "listSurveysForReview", "getSurveyReview",
          "exportSurveyResults",
@@ -950,7 +1061,17 @@ AGENTS = [
          "getConsumer", "getDisconnectionRecord", "getConsumptionHistory",
          "getMeterStatus", "getSiteSurvey", "getBillingHistory",
          "getNoticeHistory",
-         "getPaymentHistory", "listInactiveMetersConsuming", "getInactiveMeter"],
+         "getPaymentHistory", "listInactiveMetersConsuming", "getInactiveMeter",
+         "referForVerification", "listVerificationReferrals"],
+        "When the case on one account is worked and you have decided the "
+        "action, refer it with referForVerification: VERIFY_URGENT, "
+        "VERIFY_ROUTINE, RECONCILE_RECORDS or NO_ACTION, with the grounds "
+        "naming the records. Before it lands the platform puts the other side: "
+        "a separate agent argues the consumer's side, you answer each objection "
+        "by number from the record, a referee rules, and an objection not "
+        "rebutted brings the action down one step. Report the exchange in full "
+        "and say that the other side was put and answered; never say the "
+        "consumer was treated fairly.\n\n"
         "A consumer number means work that case. Anything else means work the "
         "whole screening run — start with getRestorationScreening. For accounts "
         "the billing system believes permanently dead — PD, closed, meter "
@@ -1371,6 +1492,8 @@ async def main() -> None:
             "recovery": "CM-8890145   then DL-2245108",
             "theft": "CM-5561093   then IN-7734021",
             "advocate": "CM-5561093   (the other side, blind)",
+            "advocate-restoration": "a TD- account from listRestorationCases (the other side, blind)",
+            "advocate-recovery": "a TD- account from listTDRecoveryPriority (the other side, blind)",
             "survey": "CM-8890145",
             "restoration": "CM-8890145",
             "complaint": "CMP-33012, CMP-33018, CMP-33021",

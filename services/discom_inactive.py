@@ -214,8 +214,18 @@ def listing(division: str | None = None, min_kwh: int = 0,
             and m.kwh_90d >= min_kwh
             and (include_explained or not m.explanation)]
     limit = max(1, min(limit, 100))
+    selection = {
+        "division": division or "all",
+        "recording_in_window": len(rows),
+        "explained_by_order_register": sum(1 for m in rows if m.explanation),
+        "unexplained": sum(1 for m in rows if not m.explanation),
+        "kwh_90d_unexplained": sum(m.kwh_90d for m in rows if not m.explanation),
+    }
     return {
-        **TOTALS,
+        # The run's totals are for every division. The selection's own counts
+        # are beside them so a division's figures are never read off the run's.
+        "all_divisions": TOTALS,
+        "this_selection": selection,
         "window": f"{WINDOW_PERIODS[0]} to {WINDOW_PERIODS[-1]}",
         "filters_applied": {"division": division or "all", "min_kwh_90d": min_kwh,
                             "include_explained": include_explained, "limit": limit},

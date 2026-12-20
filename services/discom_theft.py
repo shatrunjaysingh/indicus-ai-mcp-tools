@@ -365,7 +365,7 @@ def _planted() -> list[ScreenedConsumer]:
         ),
         ScreenedConsumer(
             consumer_no="IN-7734021", division="Pune Rural", subdivision="Ranjangaon",
-            category="HT Industrial", connected_load_kw=250.0, sanctioned_load_kw=250.0,
+            category="HT Industrial", connected_load_kw=100.0, sanctioned_load_kw=100.0,
             feeder="F-22-RJG", consumption_drop_pct=60.0, load_factor_ratio=0.49,
             tamper_events_12m=0, night_day_ratio=1.1, peer_deviation_pct=-12.2,
             bypass_indicator=False, feeder_loss_pct=11.8,

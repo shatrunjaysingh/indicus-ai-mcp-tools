@@ -78,8 +78,12 @@ def test_inactive_meters_keep_the_explained_rows_and_rank_the_lead_first() -> No
     assert out["meters"][0]["consumer_no"] == "IA-3317702"
     assert all(m["explanation"] is None for m in out["meters"])
     both = inactive.listing(include_explained=True, limit=100)
-    assert both["explained_by_order_register"] > 0
-    assert both["matching"] == both["recording_in_window"]
+    assert both["all_divisions"]["explained_by_order_register"] > 0
+    assert both["matching"] == both["all_divisions"]["recording_in_window"]
+    # A division's own counts sit beside the run's, so neither is read as the other.
+    east = inactive.listing(division="Pune East", include_explained=True, limit=5)
+    assert east["this_selection"]["division"] == "Pune East"
+    assert east["this_selection"]["recording_in_window"] == east["matching"] < east["all_divisions"]["recording_in_window"]
 
 
 def test_the_api_serves_both_checks() -> None:

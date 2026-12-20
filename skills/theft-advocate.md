@@ -99,14 +99,29 @@ this shape. The platform reads the JSON; a person reads the prose.
   {"n": 1,
    "objection": "The 60% fall from September 2025 is explained by an approved load surrender from 250 kW to 100 kW.",
    "record": "Load surrender LS/2025/1188, approved 2025-09-02",
-   "tool": "getConsumptionHistory"},
+   "tool": "getConsumptionHistory",
+   "kind": "documented_reason"},
   {"n": 2,
    "objection": "24 of 24 bills in the period were paid on or before the due date.",
    "record": "Payment ledger, 2024-10 to 2026-09",
-   "tool": "getPaymentHistory"}
+   "tool": "getPaymentHistory",
+   "kind": "payments"}
 ]}
 ```
 
 `record` is the identifier or the plain description of the record as the
 tool returned it; `tool` is the tool that returned it. An objection without
 both is not an objection. When there are none: `{"objections": []}`.
+
+Each objection also carries its `kind`, one of a fixed list the outcome
+register scores: `documented_reason` (a surrender, shutdown, meter change,
+tariff change, vacancy on record), `prior_check` (an earlier visit or test
+that found nothing or a fault), `payments` (bills paid), `meter_fault` (a
+meter record that reads as a fault), `document` (a survey or document on
+file that supports the consumer), `area_loss` (the loss sits on the feeder
+or transformer, not the consumer), `statistical` (the score rests on
+comparison, not evidence), `other`.
+
+```json
+{"objections": [{"n": 1, "kind": "documented_reason", "objection": "...", "record": "...", "tool": "..."}]}
+```

@@ -73,8 +73,10 @@ CONSUMERS: dict[str, dict] = {
     # clear this one; an anomaly model on consumption alone would flag it.
     "IN-7734021": {
         "consumer_no": "IN-7734021", "name": "Deccan Polymers Pvt Ltd",
-        "category": "HT Industrial", "connected_load_kw": 250.0,
-        "sanctioned_load_kw": 250.0, "phase": "three",
+        # 250 kW until the load surrender LS/2025/1188 of Aug 2025; the register
+        # was updated with it, so the load reads 100 kW, as the surrender says.
+        "category": "HT Industrial", "connected_load_kw": 100.0,
+        "sanctioned_load_kw": 100.0, "phase": "three",
         "address": "Plot 22, MIDC Ranjangaon", "division": "Pune Rural",
         "subdivision": "Ranjangaon", "feeder": "F-22-RJG", "dt": "DT-9001",
         "connection_date": "2009-11-05", "supply_status": "connected",

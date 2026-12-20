@@ -40,6 +40,14 @@ def _get(table: dict[str, Any], key: str, what: str) -> dict[str, Any]:
     return row
 
 
+def _exchange(exchange_ref: str, action_requested: str, objection_kinds: str) -> dict[str, Any]:
+    """What the platform's Advocate step put on the call, when it ran."""
+    if not (exchange_ref or action_requested):
+        return {}
+    return {"exchange_ref": exchange_ref, "action_requested": action_requested,
+            "objection_kinds": [k.strip() for k in objection_kinds.split(",") if k.strip()]}
+
+
 def _record(kind: str, target: str, detail: dict[str, Any], effect: str) -> dict[str, Any]:
     action = {"action_id": f"ACT-{uuid.uuid4().hex[:8]}", "kind": kind, "target": target, "requested_at": D.iso(datetime.now(UTC)),
               "detail": detail, "effect": effect, "simulated": True}
@@ -241,16 +249,28 @@ def isolate(hostname: str = Body(..., embed=True), reason: str = Body(..., embed
 
 
 @app.post("/response/disable-user", operation_id="disableUser", summary="Disable an account (sign-in blocked everywhere)")
-def disable(username: str = Body(..., embed=True), reason: str = Body(..., embed=True)) -> dict:
+def disable(username: str = Body(..., embed=True), reason: str = Body(..., embed=True),
+            exchange_ref: str = Body("", embed=True), action_requested: str = Body("", embed=True),
+            objection_kinds: str = Body("", embed=True)) -> dict:
+    """The one action here that touches a person hardest. The platform puts
+    the other side (an Employee Advocate) before it lands and may bring it
+    down to revokeSessions or to nothing; `exchange_ref`, `action_requested`
+    and `objection_kinds` carry that and are left empty by the caller."""
     user = _get(D.USERS, username, "user")
     user["account_enabled"] = False
-    return _record("disable_user", user["username"], {"reason": reason}, f"{user['username']} disabled.")
+    return _record("disable_user", user["username"],
+                   {"reason": reason, **_exchange(exchange_ref, action_requested, objection_kinds)},
+                   f"{user['username']} disabled.")
 
 
 @app.post("/response/revoke-sessions", operation_id="revokeSessions", summary="Sign a user out everywhere and require MFA re-registration")
-def revoke(username: str = Body(..., embed=True), reason: str = Body(..., embed=True), reset_mfa: bool = Body(False, embed=True)) -> dict:
+def revoke(username: str = Body(..., embed=True), reason: str = Body(..., embed=True), reset_mfa: bool = Body(False, embed=True),
+           exchange_ref: str = Body("", embed=True), action_requested: str = Body("", embed=True),
+           objection_kinds: str = Body("", embed=True)) -> dict:
     user = _get(D.USERS, username, "user")
-    return _record("revoke_sessions", user["username"], {"reason": reason, "reset_mfa": reset_mfa}, f"All sessions of {user['username']} revoked" + ("; MFA must be registered again." if reset_mfa else "."))
+    return _record("revoke_sessions", user["username"],
+                   {"reason": reason, "reset_mfa": reset_mfa, **_exchange(exchange_ref, action_requested, objection_kinds)},
+                   f"All sessions of {user['username']} revoked" + ("; MFA must be registered again." if reset_mfa else "."))
 
 
 @app.post("/response/reset-password", operation_id="resetUserPassword", summary="Force a password reset at next sign-in")
