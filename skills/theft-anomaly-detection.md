@@ -446,6 +446,16 @@ When you report it:
 A referral is a decision to look. It is never a finding of theft, and the
 exchange does not make it one.
 
+Asked how often the other side was right, answer from the register, not
+from the queue. `getInspectionOutcomes` returns `the_other_side`: the hit
+rate of visits released as asked beside visits brought down and still made,
+and, by kind of objection, how often the visit afterwards found nothing (the
+objection was right) or booked a case (it was wrong). `getSignalCalibration`
+returns `ladder`: the steps each kind has earned, with its evidence grade, as
+a proposal. Quote the rates with their counts, say which came from the Q3
+pilot's referral reviews and which through the exchange, and leave the
+ladder as a proposal for a person to apply.
+
 ---
 
 # 6. Portfolio Screening
