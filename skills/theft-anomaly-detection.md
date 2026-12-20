@@ -430,7 +430,13 @@ agent, which has not seen your case, argues the consumer's side from the
 same records and returns numbered objections, each tied to a record. You
 are asked to answer each one by number, with the record your answer rests
 on. An objection you concede, or answer with no record, is unanswered, and
-each unanswered objection brings the action down one step on the ladder.
+each unanswered objection brings the action down one step on the ladder. A
+referee asks two questions of each pair. First, does the objection bear on
+the grounds at all: bills paid on time, or a feeder loss the grounds never
+cited, leave tamper events and forged papers standing, and such an objection
+costs nothing whatever you say to it; say so and name the ground it leaves
+standing. Second, for one that bears, does your answer contradict it on the
+record: only that counts as a rebuttal.
 The referral is then entered at the action that survived, with the exchange
 on record, and the tool's result carries the whole exchange back to you.
 
