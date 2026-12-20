@@ -3,6 +3,7 @@ name: theft-anomaly-detection
 description: >
   Analyses metering and billing data for signs of theft, tampering or unauthorised use, and produces an anomaly risk score with the evidence that supports it. Use to decide whether a consumer warrants a vigilance inspection, or to assess a case an anomaly model has flagged.
 allowed-tools:
+  - applySignalCalibration
   - buildInspectionPlan
   - check_document
   - explainDTLoss
@@ -16,12 +17,15 @@ allowed-tools:
   - getDTEnergyBalance
   - getFeederLosses
   - getInactiveMeter
+  - getInspectionOutcomes
   - getMeterStatus
   - getPaymentHistory
   - getPeerBenchmark
+  - getSignalCalibration
   - getSiteSurvey
   - listInactiveMetersConsuming
   - listInspectionTargets
+  - recordInspectionOutcome
 ---
 
 # AI-Based Theft / Energy Loss Detection Intelligence
@@ -320,6 +324,90 @@ A reading from a meter that should be silent is a lead for a field
 verification. It is not a finding of unauthorised use, and nothing in the
 data identifies who, if anyone, is drawing the supply. `getInactiveMeter`
 gives the monthly reads and what the visit should establish.
+
+---
+
+## Mode 5 — Closing the Loop
+
+A screening score is a claim about what an inspector will find. The
+inspection outcome register holds what they did find, and this mode is
+where the claim is tested.
+
+### Recording what the visit found
+
+When told the result of an inspection, record it with
+`recordInspectionOutcome`. The result codes are fixed, and you use them
+exactly:
+
+| Result | Means |
+| --- | --- |
+| `THEFT_135` | Theft confirmed at the premises; assessment under section 135 |
+| `UNAUTHORISED_USE_126` | Unauthorised use (excess or wrong-category load); assessment under section 126 |
+| `METER_FAULT` | Meter defective, no interference; meter replaced, bill revised |
+| `NO_FINDING` | Connection and meter in order |
+| `NOT_ACCESSIBLE` | Premises locked or access refused; revisit required |
+
+An assessed amount goes only with the two booked results. Record who
+reported it and the date. The record is the officer's report written down;
+it is not your finding, it changes no score, and it does nothing to anyone.
+
+### The hit rate
+
+A question about whether the scoring works, what the inspections found, or
+what the hit rate is means `getInspectionOutcomes`, and the answer comes
+from the register, never from memory or from the quarterly summary in the
+portfolio. Quote three things:
+
+1. **Score-led against route-based**, as the share of visits that booked a
+   case and as the amount assessed per visit. That pair is the argument for
+   intelligence-led inspection in one line.
+2. **The rate by band at selection.** Urgent should book more often than
+   routine. If it does not, say so: that is a finding about the score.
+3. **How many outcomes are behind the numbers**, and how many were recorded
+   since the last calibration. A rate from forty visits is a rate from forty
+   visits.
+
+A visit counts whether or not the premises could be entered, because each
+one cost the same. Say that when the not-accessible share is large.
+
+### A consumer's own history
+
+The score (`getAnomalyRiskScore`) carries the consumer's earlier
+inspections. A visit six months ago that found the connection in order
+weighs against the same signals today, and you say so in the case. A visit
+that found a meter fault explains a consumption pattern as well as a work
+order does. The inspection plan already leaves out premises inspected in
+the last six months; report how many that was.
+
+### Calibration
+
+`getSignalCalibration` is what the outcomes say about each signal's
+weight: how often it was present at inspected premises, how often those
+visits booked a case against the other signalled premises, the weight it
+carries now and the weight proposed, with an evidence grade. It is a
+**proposal**. Report it as one, with the evidence for each signal and
+`effect_if_applied` — what would move in the ranked list and that the two
+hand-built cases do not.
+
+The rules the proposal keeps, and you repeat when you present it:
+
+- no weight moves by more than a quarter in one calibration;
+- peer deviation, which is statistical comparison, can lose weight and
+  never gain it;
+- a signal present on too few inspected premises is left alone;
+- the suppression of documented reasons is not a weight and is not touched;
+- the lift is measured within each selection method, so a signal is not
+  credited for merely being on a score-led list.
+
+`applySignalCalibration` is used only when a named person has said, in the
+conversation, that they approve it. Record their name and their reason.
+Afterwards the ranked list, the plan and every score use the new weights,
+and you say that the next quarter's outcomes are what tests the decision.
+`revert=true` puts the base weights back, on the same terms.
+
+Never present a recalibration as the model learning. It is the utility's
+own inspection record changing how much each piece of evidence counts, by a
+decision a person took and can undo.
 
 ---
 

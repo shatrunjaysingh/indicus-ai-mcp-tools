@@ -8,7 +8,10 @@ and an MCP tool; see mcp_server.py.
 Read-only by design. Every one of these tools feeds a judgement that can end
 with someone's supply disconnected or a prosecution, and a demo where an agent
 can also *write* to the systems of record is a demo of something nobody should
-deploy.
+deploy. The exceptions are deliberate and narrow: queueing an outreach
+campaign, recording what a vigilance inspection found (a field report, not an
+action against anyone), and applying a signal calibration a named person
+approved.
 """
 
 from __future__ import annotations
@@ -25,6 +28,7 @@ import discom_survey as survey
 import discom_theft as theft
 import discom_dt as dt
 import discom_inactive as inactive
+import discom_outcomes as outcomes
 import csv
 import os
 from datetime import UTC, datetime
@@ -1225,6 +1229,10 @@ def screening() -> dict:
         },
         "by_division": t["by_division"],
         "inspection_history": theft.INSPECTION_HISTORY,
+        "outcome_register": "getInspectionOutcomes has every inspection and the hit rate by "
+                            "method, band, division and signal; getSignalCalibration what the "
+                            "outcomes say about the weights.",
+        "scoring_weights": theft.WEIGHTS,
         "scoring_note": (
             "Feeder and DT loss are NOT inputs to any consumer's score. Loss "
             "locates an area; it says nothing about which consumer on the "
@@ -1266,9 +1274,11 @@ def screening_targets(min_risk: int = 0, division: str | None = None,
              "signals_fired": c.signals_fired,
              "connected_load_kw": c.connected_load_kw,
              "sanctioned_load_kw": c.sanctioned_load_kw,
-             "documented_reason": c.documented_reason}
+             "documented_reason": c.documented_reason,
+             "last_inspection": (outcomes.for_consumer(c.consumer_no) or [None])[0]}
             for c in shown
         ],
+        "scoring_weights": theft.WEIGHTS,
     }
 
 
@@ -1297,6 +1307,7 @@ def screening_score(consumer_no: str) -> dict:
         "documented_reason": c.documented_reason,
         "suppressed_by": c.suppressed_by,
         "risk_before_suppression": c.risk_before_suppression,
+        "inspection_history": outcomes.for_consumer(c.consumer_no),
         "inputs": {
             "consumption_drop_pct": c.consumption_drop_pct,
             "load_factor_ratio": c.load_factor_ratio,
@@ -1380,6 +1391,72 @@ def inactive_one(consumer_no: str) -> dict:
     return out
 
 
+# --- inspection outcomes: closing the loop ----------------------------------------
+# What the visits found, the hit rate the utility can quote from its own
+# records, and what the outcomes say about the signal weights. A calibration
+# is a proposal until a named person applies it.
+
+
+@app.get("/inspections/outcomes", operation_id="getInspectionOutcomes",
+         summary="Inspection outcomes and the hit rate: by method, band, division, quarter and signal")
+def inspection_outcomes(division: str | None = None, method: str | None = None,
+                        since: str | None = None) -> dict:
+    """Every vigilance inspection on record with what the officer found, as
+    rates. `by_method` is the number to quote: score-led against route-based.
+    `by_band_at_selection` says whether the score discriminates. `by_signal`
+    is what each signal earned at the premises and is the evidence behind
+    getSignalCalibration. `method` is `random` or `score-led`; `since` an ISO date.
+    """
+    if method and method not in outcomes.METHODS:
+        raise HTTPException(422, f"method must be one of {', '.join(outcomes.METHODS)}.")
+    return outcomes.summary(division=division, method=method, since=since)
+
+
+@app.post("/inspections/outcomes", operation_id="recordInspectionOutcome",
+          summary="Record what a vigilance inspection found at a screened consumer's premises")
+def record_outcome(consumer_no: str, result: str, assessed_amount_inr: float = 0.0,
+                   inspected_on: str | None = None, notes: str = "",
+                   method: str = "score-led", recorded_by: str | None = None) -> dict:
+    """The field report, as a record. `result` is one of THEFT_135,
+    UNAUTHORISED_USE_126, METER_FAULT, NO_FINDING, NOT_ACCESSIBLE; an assessed
+    amount goes only with the first two. The record changes the hit rate and
+    feeds the next calibration proposal. It changes no score and takes no
+    action against anyone: what was found was found by the officer at the
+    premises, and this writes it down.
+    """
+    try:
+        return outcomes.record(consumer_no, result, assessed_amount_inr, inspected_on,
+                               notes, method, recorded_by)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@app.get("/inspections/calibration", operation_id="getSignalCalibration",
+         summary="What the inspection outcomes say about each signal's weight, as a proposal")
+def signal_calibration() -> dict:
+    """For each signal: how often it was present on an inspected premises,
+    how often those visits booked a case against other signalled premises,
+    the weight it carries now and the weight the outcomes propose, with the
+    evidence grade. `effect_if_applied` is what would move in the ranked
+    list. Nothing here changes a score; applySignalCalibration does, on a
+    named person's approval.
+    """
+    return outcomes.calibration()
+
+
+@app.post("/inspections/calibration", operation_id="applySignalCalibration",
+          summary="Apply the proposed signal weights to the screening, on a named person's approval")
+def apply_calibration(approved_by: str, note: str = "", revert: bool = False) -> dict:
+    """Re-scores the ranked list with the proposed weights and records who
+    approved it. `revert=true` puts the base weights back. The documented-
+    reason suppression is untouched either way.
+    """
+    try:
+        return outcomes.apply(approved_by, note, revert)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
 @app.get("/screening/inspection-plan", operation_id="buildInspectionPlan",
          summary="Select the consumers an enforcement wing should inspect this month")
 def inspection_plan(capacity: int = 0, division: str | None = None,
@@ -1406,17 +1483,23 @@ def inspection_plan(capacity: int = 0, division: str | None = None,
     # Suppression already does the right thing: it removes the signals the
     # document explains, so an account whose remaining score clears the
     # threshold belongs on the list and one whose does not has left it.
-    pool = [
+    eligible = [
         c for c in theft.RANKED
         if c.anomaly_risk >= min_risk
         and (division is None or c.division == division)
     ]
+    # A premises inspected in the last six months is not visited again on the
+    # same evidence; the outcome register knows which those are.
+    recent = outcomes.inspected_recently()
+    pool = [c for c in eligible if c.consumer_no not in recent]
     selected = pool[:cap]
     from collections import Counter
-    hit = theft.INSPECTION_HISTORY[-1]["hit_rate"]
+    led = outcomes.summary(method="score-led")["by_method"]["score-led"]
+    hit = led["hit_rate"] or theft.INSPECTION_HISTORY[-1]["hit_rate"]
     return {
         "screened": theft.TOTALS["screened"],
         "selected": len(selected),
+        "already_inspected_excluded": len(eligible) - len(pool),
         "capacity_used": f"{len(selected):,} of {theft.INSPECTION_CAPACITY_PER_MONTH:,}",
         "risk_range": (f"{selected[-1].anomaly_risk}-{selected[0].anomaly_risk}"
                        if selected else "none"),
@@ -1430,11 +1513,12 @@ def inspection_plan(capacity: int = 0, division: str | None = None,
             1 for c in selected if c.bypass_indicator or c.tamper_events_12m >= 2),
         "signal_mix": dict(Counter(
             k for c in selected for k in c.signal_scores).most_common()),
-        "expected_hit_rate_from_pilot": hit,
+        "expected_hit_rate_from_register": hit,
         "expected_findings": int(len(selected) * hit),
         "comparison": (
-            f"Random inspection found something in 6.7% of visits. The "
-            f"score-led pilot found something in {hit * 100:.1f}%."),
+            f"Route-based inspection booked a case in 6.5% of visits. "
+            f"Score-led inspection has booked one in {hit * 100:.1f}% "
+            f"(getInspectionOutcomes)."),
         "sample": [
             {"consumer_no": c.consumer_no, "anomaly_risk": c.anomaly_risk,
              "recommended": c.recommended, "signals_fired": c.signals_fired}
