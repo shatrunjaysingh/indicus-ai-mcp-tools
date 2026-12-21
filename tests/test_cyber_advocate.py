@@ -37,6 +37,6 @@ def test_the_employee_advocate_is_the_acting_agents_reads_and_the_ladder_is_tool
         g = adv["gated_tools"]["disableUser"]
         assert g["action"] is None and g["ladder"] == ["disableUser", "revokeSessions", "NO_ACTION"]
         assert all(rung == "NO_ACTION" or methods[rung] == "POST" for rung in g["ladder"])
-        assert "other side" in by[key][5].lower()
+        assert "advocate" in by[key][5].lower()
     skill = (ROOT / "skills" / "cyber-employee-advocate.md").read_text()
     assert "not the proposed action" in " ".join(skill.split())

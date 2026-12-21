@@ -252,8 +252,8 @@ def isolate(hostname: str = Body(..., embed=True), reason: str = Body(..., embed
 def disable(username: str = Body(..., embed=True), reason: str = Body(..., embed=True),
             exchange_ref: str = Body("", embed=True), action_requested: str = Body("", embed=True),
             objection_kinds: str = Body("", embed=True)) -> dict:
-    """The one action here that touches a person hardest. The platform puts
-    the other side (an Employee Advocate) before it lands and may bring it
+    """The one action here that touches a person hardest. The platform has
+    the Advocate (an Employee Advocate) review it before it lands and may bring it
     down to revokeSessions or to nothing; `exchange_ref`, `action_requested`
     and `objection_kinds` carry that and are left empty by the caller."""
     user = _get(D.USERS, username, "user")

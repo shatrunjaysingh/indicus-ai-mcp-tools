@@ -1731,7 +1731,7 @@ question is what a list is worth.
 
 ---
 
-## The Recovery Step, and the Other Side
+## The Recovery Step, and the Advocate
 
 Everything above is reading. `issueRecoveryAction` is the one thing you do
 that touches a person: a step on one TD account from a fixed ladder, top to
@@ -1740,12 +1740,12 @@ bottom `PD_REVIEW` (refer for permanent disconnection), `FIELD_VISIT`,
 records: the recoverable amount after deductions, the notices served, the
 site survey.
 
-Before it lands, the platform puts the other side: a separate agent argues
+Before it lands, the platform brings in the Advocate: a separate agent argues
 the consumer's side from the same records; you answer each objection by
 number with the record your answer rests on; a referee decides whether each
 answer contradicts the objection on the record, and an objection not
 rebutted brings the step down one. A sum under dispute, a limitation
 deduction or a notice never served are the objections you should expect,
 and you answer them from the record or you concede them. Report the
-exchange in full, say that the other side was put and answered, and never
+exchange in full, say that the Advocate's objections were raised and answered, and never
 say the consumer was treated fairly.

@@ -264,7 +264,7 @@ TOOLS = [
     _get("getInspectionOutcomes",
          "Every vigilance inspection on record and the hit rate by selection "
          "method (score-led against route-based), by band at selection, by "
-         "division, by quarter and by signal; and the other side scored "
+         "division, by quarter and by signal; and the Advocate scored "
          "(the_other_side): visits released as asked against brought down and "
          "still made, and by kind of objection how often the visit then found "
          "nothing. The numbers a utility can quote from its own records. "
@@ -290,7 +290,7 @@ TOOLS = [
           "Refer a screened consumer to the vigilance wing: the consumer "
           "number, the action (INSPECT_URGENT, INSPECT_ROUTINE, METER_TEST, "
           "MONITOR or NO_ACTION) and the grounds on the record. The one write "
-          "that touches a person. The platform puts the other side before it "
+          "that touches a person. The platform has the Advocate review it before it "
           "lands and may bring the action down a step; the result carries "
           "that exchange. A referral is a decision to look, never a finding.",
           "/inspections/referrals",
@@ -303,7 +303,7 @@ TOOLS = [
                  "objection_kinds": "leave empty: the platform fills in the kinds of objection that stood"}),
     _get("listInspectionReferrals",
          "The vigilance queue: referrals entered, latest first, each with the "
-         "action, the action first requested where the other side brought it "
+         "action, the action first requested where the Advocate brought it "
          "down, the grounds and the exchange reference.",
          "/inspections/referrals",
          query={"division": "e.g. Pune Rural", "limit": "default 25"}),
@@ -312,7 +312,7 @@ TOOLS = [
           "a suspected illegal restoration: the consumer number, the action "
           "(VERIFY_URGENT, VERIFY_ROUTINE, RECONCILE_RECORDS or NO_ACTION) and "
           "the grounds on the record. The one write that touches a person. The "
-          "platform puts the other side before it lands and may bring the "
+          "platform has the Advocate review it before it lands and may bring the "
           "action down a step; the result carries that exchange.",
           "/restoration/referrals",
           query={"consumer_no": "the account being referred, e.g. TD-524818",
@@ -324,16 +324,16 @@ TOOLS = [
                  "objection_kinds": "leave empty: the platform fills it in"}),
     _get("listVerificationReferrals",
          "The restoration verification queue: referrals entered, latest first, "
-         "each with the action, the action first requested where the other "
-         "side brought it down, the grounds and the exchange reference.",
+         "each with the action, the action first requested where the "
+         "Advocate brought it down, the grounds and the exchange reference.",
          "/restoration/referrals",
          query={"division": "e.g. Pune Rural", "limit": "default 25"}),
     _post("issueRecoveryAction",
           "Raise a recovery step on a temporarily disconnected account: the "
           "consumer number, the action (PD_REVIEW to refer for permanent "
           "disconnection, FIELD_VISIT, NOTICE or NO_ACTION) and the grounds on "
-          "the record. The one write that touches a person. The platform puts "
-          "the other side before it lands and may bring the step down; the "
+          "the record. The one write that touches a person. The platform has "
+          "the Advocate review it before it lands and may bring the step down; the "
           "result carries that exchange.",
           "/td/actions",
           query={"consumer_no": "the TD account, e.g. TD-524818",
@@ -345,7 +345,7 @@ TOOLS = [
                  "objection_kinds": "leave empty: the platform fills it in"}),
     _get("listRecoveryActions",
          "Recovery steps raised on TD accounts, latest first, each with the "
-         "action, the action first requested where the other side brought it "
+         "action, the action first requested where the Advocate brought it "
          "down, the grounds and the exchange reference.",
          "/td/actions",
          query={"division": "e.g. Pune Rural", "limit": "default 25"}),
@@ -713,7 +713,7 @@ BUILTIN: dict[str, list[str]] = {
 }
 
 #: The Advocate step on the platform: for an agent that acts on a person, which
-#: pack agent argues the other side, which of its tools are the action, and the
+#: pack agent is the Advocate, which of its tools are the action, and the
 #: ladder the action comes down when an objection goes unanswered.
 def _gated(ladder: list[str]) -> dict:
     return {
@@ -837,10 +837,10 @@ AGENTS = [
         "When asked to act on one account, raise the step with "
         "issueRecoveryAction: PD_REVIEW, FIELD_VISIT, NOTICE or NO_ACTION, "
         "with the grounds naming the records. Before it lands the platform "
-        "puts the other side: a separate agent argues the consumer's side, you "
+        "brings in the Advocate: a separate agent argues the consumer's side, you "
         "answer each objection by number from the record, a referee rules, and "
         "an objection not rebutted brings the step down one. Report the "
-        "exchange in full and say that the other side was put and answered; "
+        "exchange in full and say that the Advocate's objections were raised and answered; "
         "never say the consumer was treated fairly.\n\n"
         "40,000 disconnected accounts against 2,500 visits a month. Recovery "
         "priority is recoverable amount multiplied by recovery probability, "
@@ -903,16 +903,16 @@ AGENTS = [
         "action, refer it with referForInspection: the consumer number, the "
         "action from the ladder (INSPECT_URGENT, INSPECT_ROUTINE, METER_TEST, "
         "MONITOR, NO_ACTION) and the grounds in two or three sentences naming "
-        "the records. Before the referral lands, the platform puts the other "
-        "side: a separate agent argues the consumer's case from the same "
+        "the records. Before the referral lands, the platform brings in the "
+        "Advocate: a separate agent argues the consumer's case from the same "
         "records, you answer each objection, and an objection you cannot "
         "answer with a record brings the action down one step. The tool's "
         "result carries that exchange. Report it in full — each objection, "
         "each answer, the ruling and the action that was entered — and say "
-        "that the other side was put and answered. Never say the consumer "
+        "that the Advocate's objections were raised and answered. Never say the consumer "
         "was treated fairly; a person decides that. A referral is a decision "
         "to look, never a finding.\n\n"
-        "Asked how often the other side was right, or whether its objections "
+        "Asked how often the Advocate was right, or whether its objections "
         "hold up, answer from the register, not the queue: getInspectionOutcomes "
         "(the_other_side: visits released as asked against visits brought "
         "down and still made, and by kind of objection how often the visit "
@@ -960,7 +960,7 @@ AGENTS = [
          "getBillingHistory", "getPaymentHistory", "getSiteSurvey",
          "getPeerBenchmark", "getConsumerDocuments", "getAnomalyRiskScore",
          "getFeederLosses", "explainDTLoss", "getInspectionOutcomes"],
-        "You are the other side. You are given a consumer number and the "
+        "You are the Advocate. You are given a consumer number and the "
         "same records the screening used, and nothing else: not the "
         "recommendation, not the score's verdict, not the grounds. Build the "
         "strongest honest case that this consumer is in the right, from what "
@@ -999,7 +999,7 @@ AGENTS = [
          "getConsumptionHistory", "getMeterStatus", "getSiteSurvey",
          "getBillingHistory", "getNoticeHistory", "getPaymentHistory",
          "getInactiveMeter"],
-        "You are the other side. You are given a disconnected account's number "
+        "You are the Advocate. You are given a disconnected account's number "
         "and the same records the restoration screen used, and nothing else: "
         "not the case, not the risk figure, not the grounds. Build the "
         "strongest honest case that sending a field team to this premises "
@@ -1023,7 +1023,7 @@ AGENTS = [
         ["getTDRecoveryScore", "getConsumer", "getDisconnectionRecord",
          "getPaymentHistory", "getBillingHistory", "getConsumptionHistory",
          "getMeterStatus", "getSiteSurvey", "getNoticeHistory"],
-        "You are the other side. You are given a temporarily disconnected "
+        "You are the Advocate. You are given a temporarily disconnected "
         "account's number and the same records the recovery agent used, and "
         "nothing else: not the step it chose, not the score, not the grounds. "
         "Build the strongest honest case that a recovery step against this "
@@ -1086,11 +1086,11 @@ AGENTS = [
         "When the case on one account is worked and you have decided the "
         "action, refer it with referForVerification: VERIFY_URGENT, "
         "VERIFY_ROUTINE, RECONCILE_RECORDS or NO_ACTION, with the grounds "
-        "naming the records. Before it lands the platform puts the other side: "
+        "naming the records. Before it lands the platform brings in the Advocate: "
         "a separate agent argues the consumer's side, you answer each objection "
         "by number from the record, a referee rules, and an objection not "
         "rebutted brings the action down one step. Report the exchange in full "
-        "and say that the other side was put and answered; never say the "
+        "and say that the Advocate's objections were raised and answered; never say the "
         "consumer was treated fairly.\n\n"
         "A consumer number means work that case. Anything else means work the "
         "whole screening run — start with getRestorationScreening. For accounts "
@@ -1511,9 +1511,9 @@ async def main() -> None:
             "payment": "'Plan next month's field campaign'  |  DL-4471002",
             "recovery": "CM-8890145   then DL-2245108",
             "theft": "CM-5561093   then IN-7734021",
-            "advocate": "CM-5561093   (the other side, blind)",
-            "advocate-restoration": "a TD- account from listRestorationCases (the other side, blind)",
-            "advocate-recovery": "a TD- account from listTDRecoveryPriority (the other side, blind)",
+            "advocate": "CM-5561093   (the Advocate, blind)",
+            "advocate-restoration": "a TD- account from listRestorationCases (the Advocate, blind)",
+            "advocate-recovery": "a TD- account from listTDRecoveryPriority (the Advocate, blind)",
             "survey": "CM-8890145",
             "restoration": "CM-8890145",
             "complaint": "CMP-33012, CMP-33018, CMP-33021",
