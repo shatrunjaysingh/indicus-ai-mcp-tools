@@ -324,8 +324,8 @@ TOOLS = [
                  "objection_kinds": "leave empty: the platform fills it in"}),
     _get("listVerificationReferrals",
          "The restoration verification queue: referrals entered, latest first, "
-         "each with the action, the action first requested where the other "
-         "side brought it down, the grounds and the exchange reference.",
+         "each with the action, the action first requested where the "
+         "Advocate brought it down, the grounds and the exchange reference.",
          "/restoration/referrals",
          query={"division": "e.g. Pune Rural", "limit": "default 25"}),
     _post("issueRecoveryAction",
@@ -903,8 +903,8 @@ AGENTS = [
         "action, refer it with referForInspection: the consumer number, the "
         "action from the ladder (INSPECT_URGENT, INSPECT_ROUTINE, METER_TEST, "
         "MONITOR, NO_ACTION) and the grounds in two or three sentences naming "
-        "the records. Before the referral lands, the platform puts the other "
-        "side: a separate agent argues the consumer's case from the same "
+        "the records. Before the referral lands, the platform brings in the "
+        "Advocate: a separate agent argues the consumer's case from the same "
         "records, you answer each objection, and an objection you cannot "
         "answer with a record brings the action down one step. The tool's "
         "result carries that exchange. Report it in full — each objection, "
