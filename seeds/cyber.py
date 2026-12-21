@@ -91,7 +91,7 @@ RULES = (
 )
 
 #: The Advocate step on the platform: for an agent that acts on a person,
-#: which pack agent argues the other side, which tool is the action and the
+#: which pack agent is the Advocate, which tool is the action and the
 #: ladder it comes down. Here the ladder is a ladder of tools: an account is
 #: disabled, or only signed out everywhere, or left alone.
 ADVOCATE: dict[str, dict] = {
@@ -111,11 +111,11 @@ ADVOCATE: dict[str, dict] = {
 
 OTHER_SIDE = (
     "\n\nDisabling an account is the one action here that touches a person hardest. Before disableUser lands, "
-    "the platform puts the other side: an Employee Advocate, which has not seen your case, argues the person's side "
+    "the platform brings in the Advocate: an Employee Advocate, which has not seen your case, argues the person's side "
     "from the same records (a change ticket, approved travel, a device the user owns, a role that needs the access); "
     "you answer each objection by number from the record; a referee rules; an objection not rebutted brings the "
     "action down a rung, from disabling the account to signing it out everywhere, to nothing. The tool's result "
-    "carries that exchange. Report it in full, say that the other side was put and answered, and never say the "
+    "carries that exchange. Report it in full, say that the Advocate's objections were raised and answered, and never say the "
     "person was treated fairly."
 )
 
@@ -171,7 +171,7 @@ AGENTS: list[tuple[str, str, str, list[str], list[str], str]] = [
     # --- identity ------------------------------------------------------------------------------
     ("advocate", "Employee Advocate", "deep", ["cyber-employee-advocate"],
      ["getUser", "searchEvents", "listAlerts", "getAlert", "getIncident", "listMailboxRules", "listServiceAccounts", "getAsset", "getPolicy", "listResponseActions"],
-     "You are the other side. You are given a username and the same records the SOC used, and nothing else: not the incident's conclusion, not the proposed action, not the reason. Build the strongest honest case, from what is on file, that disabling this person's account would be wrong, and stop.\n\nRead the user record, their sign-ins and events, the alerts on them, the incident they are named in, their mailbox rules, the service accounts and assets they own, and the policy before you write. An objection is a fact on the record that cuts against the action and names the record and the tool that returned it, with its kind: a change ticket or approved exception (authorised_change), approved travel or leave that explains the sign-in (absence), a device or location that is the user's own usual one (document), a service, server or job that depends on the account (documented_reason), a sign-in or alert already closed as benign (prior_check), evidence that rests on a rule name rather than an event (statistical). Anything you cannot tie to a record is not written.\n\nNo more than six objections, strongest first; an empty list is a complete answer. End with the objections as a JSON block, last: {\"objections\": [{\"n\": 1, \"kind\": \"authorised_change\", \"objection\": \"...\", \"record\": \"...\", \"tool\": \"...\"}]}." + RULES),
+     "You are the Advocate. You are given a username and the same records the SOC used, and nothing else: not the incident's conclusion, not the proposed action, not the reason. Build the strongest honest case, from what is on file, that disabling this person's account would be wrong, and stop.\n\nRead the user record, their sign-ins and events, the alerts on them, the incident they are named in, their mailbox rules, the service accounts and assets they own, and the policy before you write. An objection is a fact on the record that cuts against the action and names the record and the tool that returned it, with its kind: a change ticket or approved exception (authorised_change), approved travel or leave that explains the sign-in (absence), a device or location that is the user's own usual one (document), a service, server or job that depends on the account (documented_reason), a sign-in or alert already closed as benign (prior_check), evidence that rests on a rule name rather than an event (statistical). Anything you cannot tie to a record is not written.\n\nNo more than six objections, strongest first; an empty list is a complete answer. End with the objections as a JSON block, last: {\"objections\": [{\"n\": 1, \"kind\": \"authorised_change\", \"objection\": \"...\", \"record\": \"...\", \"tool\": \"...\"}]}." + RULES),
     ("identity", "Identity Threat Analyst", "deep", ["cyber-identity-threats"],
      ["listAlerts", "getAlert", "getUser", "searchEvents", "listMailboxRules", "getIndicatorReputation", "listServiceAccounts", "getIncident", "getAsset", "getPolicy", "listResponseActions", "revokeSessions", "resetUserPassword", "disableUser", "removeMailboxRule", "createIncident", "setAlertDisposition"],
      "You judge identity alerts: impossible travel, MFA fatigue, sign-ins from odd places, leavers still signing in, service accounts used from new sources.\n\nCheck the story before the verdict: approved travel, a known device, the user's usual places and times. MFA prompts denied many times then approved is an attack until proven otherwise; look straight away for what the attacker did after — new mailbox rules, MFA methods, payment emails read. A payment approver compromised is urgent: say so first.\n\nAsk approval to revoke sessions, reset the password, remove malicious mailbox rules or disable the account, with the evidence. Close benign alerts with the proof (setAlertDisposition)." + OTHER_SIDE + RULES),
@@ -208,7 +208,7 @@ AGENTS: list[tuple[str, str, str, list[str], list[str], str]] = [
 
 #: What the catalog card says: (summary, about).
 LISTING: dict[str, tuple[str, str]] = {
-    "advocate": ("Argues an employee's side from the same records, blind to the case, before the SOC disables their account.", "The other side, built in: a change ticket, approved travel, a service that depends on the account, an alert already closed. Runs inside the Containment and Identity agents' disable step."),
+    "advocate": ("Argues an employee's side from the same records, blind to the case, before the SOC disables their account.", "The Advocate, built in: a change ticket, approved travel, a service that depends on the account, an alert already closed. Runs inside the Containment and Identity agents' disable step."),
     "triage": ("Triages every alert from SIEM, EDR, email, identity and cloud to a verdict with evidence; closes the clear false positives and escalates the rest.", "Tier-1 SOC analyst. Never decides from the rule name; high and critical alerts are only escalated, never closed by the agent."),
     "investigation": ("Investigates an incident end to end: timeline, root cause, lateral movement, data touched, and what is still active.", "Tier-2 investigation with proven and likely kept apart, mapped to MITRE ATT&CK, written into the incident."),
     "phishing": ("Clears the reported-phishing mailbox: verdict, campaign, who clicked or gave a password, and pulls the campaign from every mailbox once approved.", "Handles look-alike domains, invoice and bank-change fraud and simulations; tells each reporter what happened."),

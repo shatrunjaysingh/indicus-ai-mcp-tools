@@ -1439,8 +1439,8 @@ def refer_for_inspection(consumer_no: str, action: str, grounds: str, referred_b
                          objection_kinds: str = "") -> dict:
     """The one write that touches a person: the consumer enters the vigilance
     queue with INSPECT_URGENT, INSPECT_ROUTINE, METER_TEST, MONITOR or
-    NO_ACTION and the grounds on the record. The platform puts the other side
-    before this lands, and may bring the action down a step; `exchange_ref`
+    NO_ACTION and the grounds on the record. The platform has the Advocate review
+    it before this lands, and may bring the action down a step; `exchange_ref`
     and `action_requested` carry that. A referral is a decision to look, never
     a finding.
     """
@@ -1464,7 +1464,7 @@ def refer_for_verification(consumer_no: str, action: str, grounds: str, referred
                            objection_kinds: str = "") -> dict:
     """The restoration agent's one write that touches a person: VERIFY_URGENT,
     VERIFY_ROUTINE, RECONCILE_RECORDS or NO_ACTION with the grounds. The
-    platform puts the other side before it lands and may bring it down a step.
+    platform has the Advocate review it before it lands and may bring it down a step.
     """
     try:
         return referrals.refer("verification", consumer_no, action, grounds, referred_by, exchange_ref,
@@ -1486,7 +1486,7 @@ def issue_recovery_action(consumer_no: str, action: str, grounds: str, referred_
                           objection_kinds: str = "") -> dict:
     """The recovery agent's one write that touches a person: PD_REVIEW (refer
     for permanent disconnection), FIELD_VISIT, NOTICE or NO_ACTION with the
-    grounds. The platform puts the other side before it lands and may bring
+    grounds. The platform has the Advocate review it before it lands and may bring
     it down a step.
     """
     try:

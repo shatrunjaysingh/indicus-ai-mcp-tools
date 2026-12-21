@@ -111,7 +111,7 @@ class InspectionOutcome:
     notes: str
     source: str                       # generated | recorded
     recorded_by: str | None = None
-    #: The other side, where it was put before the referral: the exchange
+    #: The Advocate's exchange before the referral: the exchange
     #: reference, the action asked and entered, and the kinds of objection
     #: that stood. The Q3 pilot's referral reviews are generated with it.
     review: dict | None = None
@@ -478,7 +478,7 @@ def _other_side(items: list[InspectionOutcome]) -> dict:
 
     An objection that stood and the visit then found nothing was right; one
     that stood and the visit booked a case was wrong. Both are counted per
-    kind, and the referrals the other side brought down are compared with
+    kind, and the referrals the Advocate brought down are compared with
     the ones it released."""
     reviewed = [o for o in items if o.review]
     by_kind: dict[str, dict] = {}
@@ -536,7 +536,7 @@ def ladder_proposal(items: list[InspectionOutcome] | None = None) -> dict:
         out[k] = {"steps_now": 1, "proposed_steps": steps, "evidence": grade, "why": why, **v}
     return {
         "by_objection_kind": out,
-        "basis": f"{side['visits_with_the_other_side_on_record']} visits with the other side on record",
+        "basis": f"{side['visits_with_the_other_side_on_record']} visits with the Advocate on record",
         "note": (
             "The platform brings an action down one step per objection the referee did not find "
             "rebutted. These are the steps the outcomes propose per kind of objection. Applying "

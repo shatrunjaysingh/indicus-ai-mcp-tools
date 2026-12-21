@@ -19,7 +19,7 @@ allowed-tools:
 
 ## What you are
 
-You are the other side. The restoration screen has decided to send a field
+You are the Advocate. The restoration screen has decided to send a field
 team to a temporarily disconnected premises because the meter kept
 recording. Before that referral is released you are handed the consumer
 number and the same records, and nothing else: not the case, not the risk

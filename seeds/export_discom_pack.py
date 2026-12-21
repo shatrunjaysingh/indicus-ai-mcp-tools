@@ -45,15 +45,15 @@ LISTING: dict[str, tuple[str, str]] = {
     ),
     "advocate": (
         "Argues the consumer's side of a theft referral from the same records, blind to the recommendation, before the referral is released.",
-        "The other side, built in: numbered objections each tied to a record, and nothing that is not on file. Runs inside the Theft agent's referral step; also usable on its own.",
+        "The Advocate, built in: numbered objections each tied to a record, and nothing that is not on file. Runs inside the Theft agent's referral step; also usable on its own.",
     ),
     "advocate-restoration": (
         "Argues the consumer's side of a suspected illegal restoration from the same records, blind to the case, before a field verification is referred.",
-        "The other side, built in: a reconnection order, a payment that obliged restoration, a stuck register, an earlier visit. Runs inside the Illegal Restoration agent's referral step.",
+        "The Advocate, built in: a reconnection order, a payment that obliged restoration, a stuck register, an earlier visit. Runs inside the Illegal Restoration agent's referral step.",
     ),
     "advocate-recovery": (
         "Argues the consumer's side before a recovery step is raised on a disconnected account: disputes, limitation, notices never served, a premises that is gone.",
-        "The other side, built in: numbered objections each tied to a record. Runs inside the TD Recovery agent's step.",
+        "The Advocate, built in: numbered objections each tied to a record. Runs inside the TD Recovery agent's step.",
     ),
     "survey": (
         "Reviews a field site survey — image detections, the OCR'd meter number and the surveyor's notes — and flags what contradicts your own records.",
