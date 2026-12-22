@@ -76,11 +76,16 @@ DEMO_CUSTOMER_PHONE = clean_phone(os.environ.get("DEMO_CUSTOMER_PHONE") or "")
 ATTEMPT_OUTCOMES = ("customer_unreachable", "address_not_found", "refused", "delivered")
 
 
+#: Values an API page fills in for a field nobody typed. Never saved as data.
+PLACEHOLDERS = {"string", "null", "none", "undefined"}
+
+
 class PartnerEdit(BaseModel):
     """Test data: the partner's own mobile, and the customer mobile their first
     delivery goes to — so two real phones can play the demo."""
     phone: str | None = Field(default=None, examples=["+919876543210"], description="The partner's mobile (rings the help line)")
-    name: str | None = Field(default=None, max_length=80)
+    name: str | None = Field(default=None, max_length=80, examples=["Ravi Kumar"],
+                             description="The partner's name, as the help line greets them; blank keeps it")
     customer_phone: str | None = Field(default=None, examples=["+919123456789"],
                                        description="The customer mobile the partner's first delivery is moved to; blank keeps it")
 
@@ -164,7 +169,8 @@ def store_app(
             # A partner's phones set through the API outlive a restart.
             for pid, kept in (saved.get("partners") or {}).items():
                 if pid in partners:
-                    partners[pid].update({k: v for k, v in kept.items() if k in ("phone", "name", "demo_customer")})
+                    partners[pid].update({k: v for k, v in kept.items() if k in ("phone", "name", "demo_customer")
+                                          and not (k == "name" and str(v).strip().lower() in PLACEHOLDERS)})
         except (ValueError, KeyError) as exc:
             logger.warning("%s: saved test data unreadable, using the original: %s", slug, exc)
     by_phone = {c["phone"]: cid for cid, c in customers.items()}
@@ -344,7 +350,9 @@ def store_app(
             partner_by_phone.pop(p["phone"], None)
             p["phone"] = new_phone
             partner_by_phone[p["phone"]] = pid
-        if given.get("name"):
+        # "string" is what the API page's Try it out fills in for a field left
+        # alone; saved, the help line greeted the rider as "नमस्ते string".
+        if given.get("name") and given["name"].strip().lower() not in PLACEHOLDERS:
             p["name"] = given["name"].strip()
         if "customer_phone" in given:
             p["demo_customer"] = valid_mobile(given["customer_phone"]) if given["customer_phone"] else ""
