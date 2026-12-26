@@ -30,6 +30,7 @@ import discom_dt as dt
 import discom_inactive as inactive
 import discom_outcomes as outcomes
 import discom_referrals as referrals
+import discom_master as master
 import csv
 import os
 from datetime import UTC, datetime
@@ -59,6 +60,19 @@ def _consumer(consumer_no: str) -> dict:
 
 
 # --- consumer and billing --------------------------------------------------
+
+@app.get("/master/consumers", operation_id="listConsumerMaster",
+         summary="The consumer master for mapping: number, name, address, pincode, DT, feeder, reader GPS")
+def list_consumer_master(division: str | None = None, offset: int = 0, limit: int = 100) -> dict:
+    """Consumers as the billing system holds them, a page at a time (at most
+    500): the address as the meter reader wrote it, the pincode, the feeder and
+    distribution transformer that supply the premises, and the reader's GPS at
+    the meter where the handheld recorded one. Odisha divisions: Bhubaneswar,
+    Cuttack, Khordha Rural, Berhampur, Ganjam Rural. `planted` marks records
+    that are wrong on purpose (wrong_pincode, moved, vague) so a demo can show
+    they were caught."""
+    return master.page(division, offset, limit)
+
 
 @app.get("/consumers/{consumer_no}", operation_id="getConsumer",
          summary="Consumer record: category, load, tariff, location, status")
