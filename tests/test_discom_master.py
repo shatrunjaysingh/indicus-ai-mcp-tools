@@ -50,3 +50,15 @@ def test_a_call_campaign_file_rings_only_the_test_numbers():
     assert [p["Phone"] for p in body["preview"]] == ["+919800000001", "+919800000002"]
     assert all(p["Name"] and p["Amount"] and p["Due Date"] for p in body["preview"])
     assert client.get("/portfolio/export", params={"call_campaign": True, "test_phones": "12345"}).status_code == 400
+
+
+def test_a_call_file_reads_naturally():
+    """Indian grouping for the amount, and a due date that has not passed."""
+    from datetime import date, datetime
+
+    import discom_api as api
+
+    assert api._rupees(756313) == "7,56,313" and api._rupees(4250) == "4,250" and api._rupees(950) == "950"
+    for no in ("IN-991814", "IN-1084877", "IN-1233754"):
+        _, due = api._person(no)
+        assert datetime.strptime(due, "%d %B %Y").date() > date.today()

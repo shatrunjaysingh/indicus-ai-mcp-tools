@@ -918,8 +918,22 @@ def _person(consumer_no: str) -> tuple[str, str]:
 
     h = int(hashlib.sha256(consumer_no.encode()).hexdigest(), 16)
     name = f"{master.FIRST[h % len(master.FIRST)]} {master.LAST[(h // 97) % len(master.LAST)]}"
-    due = date(2026, 12, 20) + timedelta(days=h % 21)
+    # Always ahead of today: a reminder for a date already gone sounds wrong.
+    due = date.today() + timedelta(days=3 + h % 14)
     return name, f"{due.day} {due.strftime('%B %Y')}"
+
+
+def _rupees(amount: float) -> str:
+    """Indian grouping, as a person reads it: 7,56,313 (not 756,313)."""
+    digits = str(int(round(amount)))
+    head, tail = digits[:-3], digits[-3:]
+    groups: list[str] = []
+    while len(head) > 2:
+        groups.insert(0, head[-2:])
+        head = head[:-2]
+    if head:
+        groups.insert(0, head)
+    return ",".join([*groups, tail]) if groups else tail
 
 
 def _call_campaign_file(segment, min_chronic_risk, min_outstanding, min_probability,
@@ -955,7 +969,7 @@ def _call_campaign_file(segment, min_chronic_risk, min_outstanding, min_probabil
     for phone, a in zip(phones, chosen):
         person, due = _person(a.consumer_no)
         rows.append({"Phone": phone, "Name": person, "Consumer No": a.consumer_no,
-                     "Amount": f"{round(a.outstanding):,}", "Due Date": due, "Language": "Odia"})
+                     "Amount": _rupees(a.outstanding), "Due Date": due, "Language": "Odia"})
     with (exports / name).open("w", newline="") as fh:
         writer = csv.DictWriter(fh, fieldnames=columns)
         writer.writeheader()
