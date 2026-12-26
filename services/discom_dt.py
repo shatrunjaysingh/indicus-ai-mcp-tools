@@ -28,11 +28,11 @@ the bands are what carry meaning.
 The planted transformers are the ones the hand-written consumers sit on, so a
 run that starts from the transformer leads to the same case files:
 
-* DT-7745 (Uruli, feeder F-19-URL): 23% commercial loss. Sunrise Cold
+* DT-7745 (Hinjilicut, feeder F-19-URL): 23% commercial loss. Sunrise Cold
   Storage's unexplained drop accounts for well over half of it.
-* DT-4587 (Hadapsar, F-07-HDP): 18% loss. Ravi Traders, disconnected a year
+* DT-4587 (Old Town, F-07-HDP): 18% loss. Ravi Traders, disconnected a year
   ago, is recording again — the illegal-restoration case, seen from the pole.
-* DT-9001 (Ranjangaon, F-22-RJG): balanced. Deccan Polymers' consumption fell
+* DT-9001 (Chhatrapur, F-22-RJG): balanced. Kalinga Polymers' consumption fell
   60% and so did the energy into the transformer. The load really went away,
   which is what the sanctioned surrender on its record says.
 """
@@ -48,11 +48,11 @@ import discom_inactive as inactive
 import discom_theft as theft
 
 SEED = 20260918
-DIVISIONS = ["Pune East", "Pune West", "Pune Rural"]
+DIVISIONS = ["Bhubaneswar", "Cuttack", "Ganjam Rural"]
 SUBDIVISIONS = {
-    "Pune East": ["Kharadi", "Hadapsar", "Wanowrie"],
-    "Pune West": ["Baner"],
-    "Pune Rural": ["Uruli", "Ranjangaon"],
+    "Bhubaneswar": ["Saheed Nagar", "Old Town", "Nayapalli"],
+    "Cuttack": ["Badambadi"],
+    "Ganjam Rural": ["Hinjilicut", "Chhatrapur"],
 }
 #: Distribution transformers in a division-scale run. The asset fleet
 #: (discom_assets) is 8,500 assets of which 78% are DTs; this is that count.
@@ -176,12 +176,12 @@ def _planted() -> list[Transformer]:
     inputs = [int((o + (c if c > 5_000 else 10_400) * (1.0 + rng.uniform(-0.03, 0.03))) / 0.945)
               for o, c in zip(others, cm, strict=True)]
     dt7745 = Transformer(
-        dt_id="DT-7745", division="Pune Rural", subdivision="Uruli", feeder="F-19-URL",
+        dt_id="DT-7745", division="Ganjam Rural", subdivision="Hinjilicut", feeder="F-19-URL",
         rating_kva=200, consumers=118, peak_load_pct=81, lt_line_km=1.4,
         input_kwh=inputs, billed_kwh=[o + c for o, c in zip(others, cm, strict=True)],
     )
 
-    # DT-4587: 315 kVA, 164 consumers on a Hadapsar market road. Ravi Traders
+    # DT-4587: 315 kVA, 164 consumers on a Old Town market road. Ravi Traders
     # was disconnected in month 20 of its series and its meter is recording
     # again in the last two months; the transformer carried that load all along.
     others = [int(58_000 * s * rng.uniform(0.97, 1.03)) for s in shape]
@@ -190,18 +190,18 @@ def _planted() -> list[Transformer]:
     ravi_actual = [c if c > 0 else 1_520 for c in rv]
     inputs = [int((o + ra) / 0.95 * 1.21) for o, ra in zip(others, ravi_actual, strict=True)]
     dt4587 = Transformer(
-        dt_id="DT-4587", division="Pune East", subdivision="Hadapsar", feeder="F-07-HDP",
+        dt_id="DT-4587", division="Bhubaneswar", subdivision="Old Town", feeder="F-07-HDP",
         rating_kva=315, consumers=164, peak_load_pct=88, lt_line_km=1.9,
         input_kwh=inputs, billed_kwh=[o + c for o, c in zip(others, rv, strict=True)],
         dt_meter_note="DT meter CT ratio verified at the Aug 2026 energy audit.",
     )
 
-    # DT-9001: a dedicated 630 kVA transformer for Deccan Polymers and four
+    # DT-9001: a dedicated 630 kVA transformer for Kalinga Polymers and four
     # small sheds. Input fell with the billing: the load left.
     sheds = [int(2_600 * rng.uniform(0.95, 1.05)) for _ in PERIODS]
     inputs = [int((s + d) / 0.962) for s, d in zip(sheds, dp, strict=True)]
     dt9001 = Transformer(
-        dt_id="DT-9001", division="Pune Rural", subdivision="Ranjangaon", feeder="F-22-RJG",
+        dt_id="DT-9001", division="Ganjam Rural", subdivision="Chhatrapur", feeder="F-22-RJG",
         rating_kva=630, consumers=5, peak_load_pct=34, lt_line_km=0.3,
         input_kwh=inputs, billed_kwh=[s + d for s, d in zip(sheds, dp, strict=True)],
     )

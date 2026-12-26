@@ -31,7 +31,7 @@ SEED = 20260902
 POPULATION = 40_000
 MATERIALISE = 20_000
 
-DIVISIONS = ["Pune East", "Pune West", "Pune Rural"]
+DIVISIONS = ["Bhubaneswar", "Cuttack", "Ganjam Rural"]
 
 # Field capacity for TD recovery specifically. Smaller than general collection
 # visits: these are older cases needing a survey, not a doorstep reminder.
@@ -309,8 +309,8 @@ def _generate() -> tuple[list[TDAccount], dict]:
         a = TDAccount(
             consumer_no=f"TD-{500000 + i}",
             division=rng.choices(DIVISIONS, weights=[0.38, 0.29, 0.33])[0],
-            subdivision=rng.choice(["Kharadi", "Hadapsar", "Wanowrie", "Baner",
-                                    "Uruli", "Ranjangaon"]),
+            subdivision=rng.choice(["Saheed Nagar", "Old Town", "Nayapalli", "Badambadi",
+                                    "Hinjilicut", "Chhatrapur"]),
             category=cat, outstanding=round(due, 2), td_days=td_days,
             executed_and_acknowledged=executed,
             pre_td_on_time_ratio=round(min(1.0, max(0.0, rng.betavariate(2.4, 2.0))), 3),
@@ -386,7 +386,7 @@ def _generate() -> tuple[list[TDAccount], dict]:
 
 
 def _load() -> tuple[list[TDAccount], dict]:
-    key = f"{SEED}-{POPULATION}-{MATERIALISE}-v3-restoration"
+    key = f"{SEED}-{POPULATION}-{MATERIALISE}-v3-restoration-odisha"
     cache = Path(__file__).resolve().parent / "_td_cache.json"
     if cache.exists():
         try:

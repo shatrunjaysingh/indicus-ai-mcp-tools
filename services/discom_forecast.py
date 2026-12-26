@@ -85,7 +85,7 @@ def _generate() -> tuple[dict[str, Node], dict]:
     kinds = list(FEEDER_KINDS)
     kw = list(FEEDER_KINDS.values())
 
-    state = Node("ST-1", "Maharashtra West", "state", None)
+    state = Node("ST-1", "Odisha", "state", None)
     nodes[state.node_id] = state
 
     for c in range(CIRCLES):
@@ -189,7 +189,7 @@ def _generate() -> tuple[dict[str, Node], dict]:
 
 
 def _load() -> tuple[dict[str, Node], dict]:
-    key = f"{SEED}-{CIRCLES}-{FEEDERS_PER_SUBDIVISION}-v1"
+    key = f"{SEED}-{CIRCLES}-{FEEDERS_PER_SUBDIVISION}-v1-odisha"
     cache = Path(__file__).resolve().parent / "_forecast_cache.json"
     if cache.exists():
         try:

@@ -38,8 +38,8 @@ CONSUMERS: dict[str, dict] = {
         "consumer_no": "DL-4471002", "name": "S. Kulkarni",
         "category": "LT-1 Domestic", "connected_load_kw": 3.0,
         "sanctioned_load_kw": 3.0, "phase": "single",
-        "address": "14 Shanti Nagar, Kharadi", "division": "Pune East",
-        "subdivision": "Kharadi", "feeder": "F-11-KHR", "dt": "DT-1120",
+        "address": "Plot 14, Shanti Nagar, Saheed Nagar, Bhubaneswar", "division": "Bhubaneswar",
+        "subdivision": "Saheed Nagar", "feeder": "F-11-KHR", "dt": "DT-1120",
         "connection_date": "2018-04-12", "supply_status": "connected",
         "meter_no": "MT-77120451", "outstanding": 9840.0,
         "medical_dependency": False,
@@ -51,8 +51,8 @@ CONSUMERS: dict[str, dict] = {
         "consumer_no": "CM-8890145", "name": "Ravi Traders",
         "category": "LT-2 Commercial", "connected_load_kw": 16.0,
         "sanctioned_load_kw": 12.0, "phase": "three",
-        "address": "Shop 4, Market Road, Hadapsar", "division": "Pune East",
-        "subdivision": "Hadapsar", "feeder": "F-07-HDP", "dt": "DT-4587",
+        "address": "Shop 4, Market Road, Old Town, Bhubaneswar", "division": "Bhubaneswar",
+        "subdivision": "Old Town", "feeder": "F-07-HDP", "dt": "DT-4587",
         "connection_date": "2015-08-01", "supply_status": "temporarily_disconnected",
         "meter_no": "MT-55093318", "outstanding": 85420.0,
         "medical_dependency": False,
@@ -63,8 +63,8 @@ CONSUMERS: dict[str, dict] = {
         "consumer_no": "DL-2245108", "name": "A. Fernandes",
         "category": "LT-1 Domestic", "connected_load_kw": 2.0,
         "sanctioned_load_kw": 2.0, "phase": "single",
-        "address": "8B Rose Villa, Wanowrie", "division": "Pune East",
-        "subdivision": "Wanowrie", "feeder": "F-03-WNW", "dt": "DT-2210",
+        "address": "8B Rose Villa, Nayapalli, Bhubaneswar", "division": "Bhubaneswar",
+        "subdivision": "Nayapalli", "feeder": "F-03-WNW", "dt": "DT-2210",
         "connection_date": "2012-01-20", "supply_status": "temporarily_disconnected",
         "meter_no": "MT-31004476", "outstanding": 18260.0,
         "medical_dependency": False,
@@ -72,13 +72,13 @@ CONSUMERS: dict[str, dict] = {
     # A 60% consumption drop with a documented reason. The theft skill should
     # clear this one; an anomaly model on consumption alone would flag it.
     "IN-7734021": {
-        "consumer_no": "IN-7734021", "name": "Deccan Polymers Pvt Ltd",
+        "consumer_no": "IN-7734021", "name": "Kalinga Polymers Pvt Ltd",
         # 250 kW until the load surrender LS/2025/1188 of Aug 2025; the register
         # was updated with it, so the load reads 100 kW, as the surrender says.
         "category": "HT Industrial", "connected_load_kw": 100.0,
         "sanctioned_load_kw": 100.0, "phase": "three",
-        "address": "Plot 22, MIDC Ranjangaon", "division": "Pune Rural",
-        "subdivision": "Ranjangaon", "feeder": "F-22-RJG", "dt": "DT-9001",
+        "address": "Plot 22, Chhatrapur Industrial Estate, Ganjam", "division": "Ganjam Rural",
+        "subdivision": "Chhatrapur", "feeder": "F-22-RJG", "dt": "DT-9001",
         "connection_date": "2009-11-05", "supply_status": "connected",
         "meter_no": "MT-90011203", "outstanding": 0.0,
         "medical_dependency": False,
@@ -89,8 +89,8 @@ CONSUMERS: dict[str, dict] = {
         "consumer_no": "CM-5561093", "name": "Sunrise Cold Storage",
         "category": "LT-2 Commercial", "connected_load_kw": 45.0,
         "sanctioned_load_kw": 30.0, "phase": "three",
-        "address": "Survey 118, Uruli Kanchan", "division": "Pune Rural",
-        "subdivision": "Uruli", "feeder": "F-19-URL", "dt": "DT-7745",
+        "address": "Khata 118, Hinjilicut, Ganjam", "division": "Ganjam Rural",
+        "subdivision": "Hinjilicut", "feeder": "F-19-URL", "dt": "DT-7745",
         "connection_date": "2016-06-18", "supply_status": "connected",
         "meter_no": "MT-66210984", "outstanding": 12300.0,
         "medical_dependency": False,
@@ -101,8 +101,8 @@ CONSUMERS: dict[str, dict] = {
         "consumer_no": "DL-9982334", "name": "P. Deshmukh",
         "category": "LT-1 Domestic", "connected_load_kw": 4.0,
         "sanctioned_load_kw": 4.0, "phase": "single",
-        "address": "Flat 302, Green Meadows, Baner", "division": "Pune West",
-        "subdivision": "Baner", "feeder": "F-14-BNR", "dt": "DT-3312",
+        "address": "Flat 302, Green Meadows, Badambadi, Cuttack", "division": "Cuttack",
+        "subdivision": "Badambadi", "feeder": "F-14-BNR", "dt": "DT-3312",
         "connection_date": "2020-09-30", "supply_status": "connected",
         "meter_no": "MT-44872210", "outstanding": 14720.0,
         "medical_dependency": True,
@@ -249,7 +249,7 @@ DISCONNECTIONS: dict[str, dict] = {
         "td_date": "2025-07-09", "td_days": (TODAY - date(2025, 7, 9)).days,
         # Executed and acknowledged, with a reading taken. This is what makes
         # the illegal restoration case sound rather than a records failure.
-        "executed_on": "2025-07-09", "executed_by": "JE Hadapsar / crew 4",
+        "executed_on": "2025-07-09", "executed_by": "JE Old Town / crew 4",
         "field_acknowledgement": True,
         "method": "service cable disconnected at pole; meter left in situ, sealed",
         "reading_at_disconnection": 184220,
@@ -259,7 +259,7 @@ DISCONNECTIONS: dict[str, dict] = {
     "DL-2245108": {
         "consumer_no": "DL-2245108", "status": "temporarily_disconnected",
         "td_date": "2026-06-03", "td_days": (TODAY - date(2026, 6, 3)).days,
-        "executed_on": "2026-06-03", "executed_by": "JE Wanowrie / crew 2",
+        "executed_on": "2026-06-03", "executed_by": "JE Nayapalli / crew 2",
         "field_acknowledgement": True,
         "method": "meter removed",
         "reading_at_disconnection": 41180,
@@ -434,7 +434,7 @@ ASSETS: dict[str, dict] = {
     "DT-4587": {
         "asset_id": "DT-4587", "type": "distribution transformer",
         "rating_kva": 315, "installed": "2011-03-14",
-        "feeder": "F-07-HDP", "subdivision": "Hadapsar",
+        "feeder": "F-07-HDP", "subdivision": "Old Town",
         "consumers_served": 214, "critical_loads": [],
         "alternative_feed": False,
         "load_pct_trend": [{"month": "2026-03", "peak_pct": 71},
@@ -462,7 +462,7 @@ ASSETS: dict[str, dict] = {
     "DT-1120": {
         "asset_id": "DT-1120", "type": "distribution transformer",
         "rating_kva": 200, "installed": "2019-06-01",
-        "feeder": "F-11-KHR", "subdivision": "Kharadi",
+        "feeder": "F-11-KHR", "subdivision": "Saheed Nagar",
         "consumers_served": 96, "critical_loads": [], "alternative_feed": True,
         "load_pct_trend": [{"month": m, "peak_pct": p} for m, p in
                            [("2026-03", 54), ("2026-04", 57), ("2026-05", 61),
@@ -480,9 +480,9 @@ ASSETS: dict[str, dict] = {
     "DT-2210": {
         "asset_id": "DT-2210", "type": "distribution transformer",
         "rating_kva": 500, "installed": "2017-02-20",
-        "feeder": "F-03-WNW", "subdivision": "Wanowrie",
+        "feeder": "F-03-WNW", "subdivision": "Nayapalli",
         "consumers_served": 380,
-        "critical_loads": ["Wanowrie Municipal Water Pumping Station",
+        "critical_loads": ["Nayapalli Municipal Water Pumping Station",
                            "Sai Community Hospital (40 beds)"],
         "alternative_feed": False,
         "load_pct_trend": [{"month": m, "peak_pct": p} for m, p in
@@ -499,18 +499,18 @@ ASSETS: dict[str, dict] = {
 }
 
 FEEDERS: dict[str, dict] = {
-    "F-07-HDP": {"feeder_id": "F-07-HDP", "subdivision": "Hadapsar",
+    "F-07-HDP": {"feeder_id": "F-07-HDP", "subdivision": "Old Town",
                  "energy_in_kwh": 1284000, "energy_billed_kwh": 981000,
                  "loss_pct": 23.6, "dts": ["DT-4587"],
                  "note": "Loss above subdivision average of 14.1%."},
-    "F-11-KHR": {"feeder_id": "F-11-KHR", "subdivision": "Kharadi",
+    "F-11-KHR": {"feeder_id": "F-11-KHR", "subdivision": "Saheed Nagar",
                  "energy_in_kwh": 902000, "energy_billed_kwh": 810000,
                  "loss_pct": 10.2, "dts": ["DT-1120"]},
-    "F-19-URL": {"feeder_id": "F-19-URL", "subdivision": "Uruli",
+    "F-19-URL": {"feeder_id": "F-19-URL", "subdivision": "Hinjilicut",
                  "energy_in_kwh": 1105000, "energy_billed_kwh": 812000,
                  "loss_pct": 26.5, "dts": ["DT-7745"],
                  "note": "Loss above subdivision average of 15.8%."},
-    "F-03-WNW": {"feeder_id": "F-03-WNW", "subdivision": "Wanowrie",
+    "F-03-WNW": {"feeder_id": "F-03-WNW", "subdivision": "Nayapalli",
                  "energy_in_kwh": 1420000, "energy_billed_kwh": 1268000,
                  "loss_pct": 10.7, "dts": ["DT-2210"]},
 }
@@ -521,15 +521,15 @@ FEEDERS: dict[str, dict] = {
 # a benchmark presented as a tight number invites it to be treated as strong.
 
 PEERS: dict[str, dict] = {
-    "CM-5561093": {"cohort": "LT-2 Commercial, cold storage, 30-50 kW, Uruli",
+    "CM-5561093": {"cohort": "LT-2 Commercial, cold storage, 30-50 kW, Hinjilicut",
                    "cohort_size": 34, "median_monthly_kwh": 7900,
                    "p25_monthly_kwh": 5600, "p75_monthly_kwh": 10400,
                    "subject_recent_mean_kwh": 3035},
-    "IN-7734021": {"cohort": "HT Industrial, polymers, 100-300 kW, Pune Rural",
+    "IN-7734021": {"cohort": "HT Industrial, polymers, 100-300 kW, Ganjam Rural",
                    "cohort_size": 11, "median_monthly_kwh": 41000,
                    "p25_monthly_kwh": 28000, "p75_monthly_kwh": 76000,
                    "subject_recent_mean_kwh": 36000},
-    "DL-4471002": {"cohort": "LT-1 Domestic, 3 kW, Kharadi", "cohort_size": 412,
+    "DL-4471002": {"cohort": "LT-1 Domestic, 3 kW, Saheed Nagar", "cohort_size": 412,
                    "median_monthly_kwh": 330, "p25_monthly_kwh": 240,
                    "p75_monthly_kwh": 445, "subject_recent_mean_kwh": 318},
 }
@@ -650,7 +650,7 @@ FORECASTS: dict[str, dict] = {
 }
 
 WEATHER: dict[str, dict] = {
-    "Pune East": {"area": "Pune East", "period": "2026-09",
+    "Bhubaneswar": {"area": "Bhubaneswar", "period": "2026-09",
                   "normal_mean_temp_c": 27.8, "forecast_mean_temp_c": 31.2,
                   "note": "3.4 C above the normal-year mean used by most "
                           "seasonal models.",
@@ -661,22 +661,22 @@ WEATHER: dict[str, dict] = {
 # --- management rollups ----------------------------------------------------
 
 DIVISIONS: dict[str, dict] = {
-    "Pune East": {"division": "Pune East", "consumers": 214_500,
+    "Bhubaneswar": {"division": "Bhubaneswar", "consumers": 214_500,
                   "td_count": 3_180, "pd_conversions_ytd": 412,
                   "billed_cr": 188.4, "collected_cr": 171.2,
                   "collection_efficiency_pct": 90.9, "at_c_loss_pct": 16.2,
                   "period_note": "Collection figure for the current month is "
                                  "provisional and covers 1-28 only."},
-    "Pune West": {"division": "Pune West", "consumers": 190_200,
+    "Cuttack": {"division": "Cuttack", "consumers": 190_200,
                   "td_count": 2_040, "pd_conversions_ytd": 96,
                   "billed_cr": 176.1, "collected_cr": 168.9,
                   "collection_efficiency_pct": 95.9, "at_c_loss_pct": 11.4},
-    "Pune Rural": {"division": "Pune Rural", "consumers": 98_700,
+    "Ganjam Rural": {"division": "Ganjam Rural", "consumers": 98_700,
                    "td_count": 4_910, "pd_conversions_ytd": 288,
                    "billed_cr": 121.7, "collected_cr": 98.3,
                    "collection_efficiency_pct": 80.8, "at_c_loss_pct": 24.7,
                    "period_note": "Boundary revised on 2026-06-01; 11,200 "
-                                  "consumers transferred in from Pune East. "
+                                  "consumers transferred in from Bhubaneswar. "
                                   "Month-on-month comparisons before and after "
                                   "that date are not like for like."},
 }

@@ -40,7 +40,7 @@ MINUTES_ASSISTED = 5.5
 # is worse than no meter number at all.
 OCR_CONFIDENCE_FLOOR = 0.80
 
-DIVISIONS = ["Pune East", "Pune West", "Pune Rural"]
+DIVISIONS = ["Bhubaneswar", "Cuttack", "Ganjam Rural"]
 
 # What the vision service reports, and how often. Condition findings are the
 # ones with consequences.
@@ -283,7 +283,7 @@ def _generate() -> tuple[list[Survey], dict]:
 
 
 def _load() -> tuple[list[Survey], dict]:
-    key = f"{SEED}-{POPULATION}-v4"
+    key = f"{SEED}-{POPULATION}-v4-odisha"
     cache = Path(__file__).resolve().parent / "_survey_cache.json"
     if cache.exists():
         try:

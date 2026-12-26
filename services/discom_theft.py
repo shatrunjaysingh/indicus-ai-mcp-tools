@@ -40,7 +40,7 @@ MATERIALISE = 20_000
 INSPECTION_CAPACITY_PER_MONTH = 1_800
 INSPECTION_COST = 2_400.0
 
-DIVISIONS = ["Pune East", "Pune West", "Pune Rural"]
+DIVISIONS = ["Bhubaneswar", "Cuttack", "Ganjam Rural"]
 
 # What each signal is worth at its strongest tier. These are the base weights;
 # WEIGHTS holds the multiplier the outcome register's calibration has applied
@@ -266,8 +266,8 @@ def _generate() -> tuple[list[ScreenedConsumer], dict]:
         c = ScreenedConsumer(
             consumer_no=f"MS-{800000 + i}",
             division=rng.choices(DIVISIONS, weights=[0.40, 0.32, 0.28])[0],
-            subdivision=rng.choice(["Kharadi", "Hadapsar", "Wanowrie", "Baner",
-                                    "Uruli", "Ranjangaon"]),
+            subdivision=rng.choice(["Saheed Nagar", "Old Town", "Nayapalli", "Badambadi",
+                                    "Hinjilicut", "Chhatrapur"]),
             category=cat,
             connected_load_kw=round(connected, 1),
             sanctioned_load_kw=sanctioned,
@@ -317,7 +317,7 @@ def _generate() -> tuple[list[ScreenedConsumer], dict]:
 
 
 def _load() -> tuple[list[ScreenedConsumer], dict]:
-    key = f"{SEED}-{POPULATION}-{MATERIALISE}-v4-bands"
+    key = f"{SEED}-{POPULATION}-{MATERIALISE}-v4-bands-odisha"
     cache = Path(__file__).resolve().parent / "_theft_cache.json"
     if cache.exists():
         try:
@@ -350,21 +350,21 @@ def _planted() -> list[ScreenedConsumer]:
     2026 survey, 62% under its cohort's median, 45 kW connected on 30 kW
     sanctioned. Scores 100, urgent.
 
-    IN-7734021, Deccan Polymers: 90,000 → 36,000 kWh (−60%), which is exactly
+    IN-7734021, Kalinga Polymers: 90,000 → 36,000 kWh (−60%), which is exactly
     what a theft model flags — and exactly what the sanctioned load surrender
     LS/2025/1188 on its record explains. Scores 0 after suppression, from 22
     before it; the case the screening must *not* send an inspector to.
     """
     rows = [
         ScreenedConsumer(
-            consumer_no="CM-5561093", division="Pune Rural", subdivision="Uruli",
+            consumer_no="CM-5561093", division="Ganjam Rural", subdivision="Hinjilicut",
             category="LT-2 Commercial", connected_load_kw=45.0, sanctioned_load_kw=30.0,
             feeder="F-19-URL", consumption_drop_pct=64.0, load_factor_ratio=0.092,
             tamper_events_12m=3, night_day_ratio=2.6, peer_deviation_pct=-61.6,
             bypass_indicator=True, feeder_loss_pct=19.4, documented_reason=None,
         ),
         ScreenedConsumer(
-            consumer_no="IN-7734021", division="Pune Rural", subdivision="Ranjangaon",
+            consumer_no="IN-7734021", division="Ganjam Rural", subdivision="Chhatrapur",
             category="HT Industrial", connected_load_kw=100.0, sanctioned_load_kw=100.0,
             feeder="F-22-RJG", consumption_drop_pct=60.0, load_factor_ratio=0.49,
             tamper_events_12m=0, night_day_ratio=1.1, peer_deviation_pct=-12.2,

@@ -147,11 +147,11 @@ def test_apply_needs_a_name_rescoring_moves_the_list_and_revert_restores_it() ->
     base_order = [c.consumer_no for c in theft.RANKED[:50]]
     assert client.post("/inspections/calibration", params={"approved_by": " "}).status_code == 422
     r = client.post("/inspections/calibration", params={
-        "approved_by": "Division head, Pune Rural", "note": "Q3 outcomes reviewed"})
+        "approved_by": "Division head, Ganjam Rural", "note": "Q3 outcomes reviewed"})
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["applied"]["state"] == "applied"
-    assert body["applied"]["approved_by"] == "Division head, Pune Rural"
+    assert body["applied"]["approved_by"] == "Division head, Ganjam Rural"
     assert body["inspection_bands_after"] != body["inspection_bands_before"]
     assert body["planted_cases"] == {"CM-5561093": 100, "IN-7734021": 0}
     assert theft.WEIGHTS["peer_deviation"] < 1.0
@@ -177,8 +177,8 @@ def test_the_routes_are_tools() -> None:
     ids = {op["operationId"] for p in spec["paths"].values() for op in p.values() if "operationId" in op}
     assert {"getInspectionOutcomes", "recordInspectionOutcome",
             "getSignalCalibration", "applySignalCalibration"} <= ids
-    out = TestClient(app).get("/inspections/outcomes", params={"division": "Pune Rural"}).json()
-    assert out["filters_applied"]["division"] == "Pune Rural"
+    out = TestClient(app).get("/inspections/outcomes", params={"division": "Ganjam Rural"}).json()
+    assert out["filters_applied"]["division"] == "Ganjam Rural"
     assert out["quotable"] and "Score-led" in out["quotable"]
     assert TestClient(app).get("/inspections/outcomes", params={"method": "guess"}).status_code == 422
 
@@ -195,13 +195,13 @@ def test_a_referral_is_the_one_write_that_touches_a_person() -> None:
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["referral"]["action"] == "INSPECT_URGENT" and body["came_down_from"] is None
-    assert body["referral"]["division"] == "Pune Rural"
+    assert body["referral"]["division"] == "Ganjam Rural"
     assert "never a finding" in body["note"]
     down = client.post("/inspections/referrals", params={
         "consumer_no": "IN-7734021", "action": "NO_ACTION", "action_requested": "INSPECT_ROUTINE",
         "grounds": "Approved load surrender LS/2025/1188 explains the drop.", "exchange_ref": "EX-2"}).json()
     assert down["came_down_from"] == "INSPECT_ROUTINE" and down["referral"]["action"] == "NO_ACTION"
-    queue = client.get("/inspections/referrals", params={"division": "Pune Rural"}).json()
+    queue = client.get("/inspections/referrals", params={"division": "Ganjam Rural"}).json()
     assert queue["matched"] == 2 and queue["referrals"][0]["consumer_no"] == "IN-7734021"
     assert queue["ladder"] == referrals.LADDER
     for bad in ({"consumer_no": "ZZ-1", "action": "MONITOR", "grounds": "x"},

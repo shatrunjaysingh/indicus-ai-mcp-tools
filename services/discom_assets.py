@@ -43,7 +43,7 @@ CREW_CAPACITY_PER_MONTH = 320
 PREVENTIVE_COST = 8_500.0
 EMERGENCY_REPAIR_COST = 62_000.0
 
-DIVISIONS = ["Pune East", "Pune West", "Pune Rural"]
+DIVISIONS = ["Bhubaneswar", "Cuttack", "Ganjam Rural"]
 ASSET_TYPES = {"distribution transformer": 0.78, "feeder": 0.14, "breaker": 0.08}
 
 CRITICAL_LOADS = [
@@ -199,8 +199,8 @@ def _generate() -> tuple[list[Asset], dict]:
             asset_id=f"{'DT' if atype.startswith('distribution') else 'FD' if atype == 'feeder' else 'BR'}-{4000 + i}",
             asset_type=atype,
             division=rng.choices(DIVISIONS, weights=[0.38, 0.31, 0.31])[0],
-            subdivision=rng.choice(["Kharadi", "Hadapsar", "Wanowrie", "Baner",
-                                    "Uruli", "Ranjangaon"]),
+            subdivision=rng.choice(["Saheed Nagar", "Old Town", "Nayapalli", "Badambadi",
+                                    "Hinjilicut", "Chhatrapur"]),
             rating_kva=rng.choice([100, 200, 315, 500, 630, 1000]),
             installed_year=installed,
             telemetry=telemetry,
@@ -278,7 +278,7 @@ FAILURE_REVIEW = {
 
 
 def _load() -> tuple[list[Asset], dict]:
-    key = f"{SEED}-{POPULATION}-{MATERIALISE}-v1"
+    key = f"{SEED}-{POPULATION}-{MATERIALISE}-v1-odisha"
     cache = Path(__file__).resolve().parent / "_assets_cache.json"
     if cache.exists():
         try:

@@ -108,7 +108,7 @@ TOOLS = [
          "Suspected illegal restorations ranked by risk, each with the four "
          "figures the case rests on.",
          "/restoration/cases", None,
-         {"min_risk": "0-100, default 70", "division": "e.g. Pune East",
+         {"min_risk": "0-100, default 70", "division": "e.g. Bhubaneswar",
           "include_blocked": "true | false",
           "limit": "rows to return, max 100"}),
     _get("getRestorationCase",
@@ -122,7 +122,7 @@ TOOLS = [
          "disconnection was effected. Specifications only — nothing is written "
          "to any system of record.",
          "/restoration/tasks", None,
-         {"limit": "tasks to return, max 100", "division": "e.g. Pune East",
+         {"limit": "tasks to return, max 100", "division": "e.g. Bhubaneswar",
           "min_risk": "0-100, default 70"}),
     _get("exportRestorationCases",
          "Writes the restoration case list to CSV and returns a download link.",
@@ -137,7 +137,7 @@ TOOLS = [
          "TD accounts ranked by recovery priority, filterable by priority, "
          "division, suspected restoration and whether a survey exists.",
          "/td/accounts", None,
-         {"min_priority": "0-100", "division": "e.g. Pune East",
+         {"min_priority": "0-100", "division": "e.g. Bhubaneswar",
           "restoration_only": "true | false",
           "surveyed_only": "true | false",
           "limit": "rows to return, max 100"}),
@@ -151,12 +151,12 @@ TOOLS = [
          "the working list.",
          "/td/field-plan", None,
          {"capacity": "visits; defaults to the monthly capacity",
-          "division": "e.g. Pune East", "min_priority": "0-100"}),
+          "division": "e.g. Bhubaneswar", "min_priority": "0-100"}),
     _get("exportTDRecoveryList",
          "Writes the ranked TD list to CSV and returns the row count, totals "
          "and a download link. The rows do not come back through the call.",
          "/td/export", None,
-         {"min_priority": "0-100", "division": "e.g. Pune East",
+         {"min_priority": "0-100", "division": "e.g. Bhubaneswar",
           "pd_candidates_only": "true | false"}),
     _get("getMeterStatus",
          "Meter type, last read, communication state, issued seal number and "
@@ -206,7 +206,7 @@ TOOLS = [
          "Consumers ranked by anomaly risk with the signals that fired, "
          "filterable by risk, division, and whether physical evidence exists.",
          "/screening/accounts", None,
-         {"min_risk": "0-100", "division": "e.g. Pune East",
+         {"min_risk": "0-100", "division": "e.g. Bhubaneswar",
           "physical_evidence_only": "true | false",
           "limit": "rows to return, max 100"}),
     _get("getAnomalyRiskScore",
@@ -220,12 +220,12 @@ TOOLS = [
          "This is the working list.",
          "/screening/inspection-plan", None,
          {"capacity": "inspections; defaults to the monthly capacity",
-          "division": "e.g. Pune East", "min_risk": "0-100, default 45"}),
+          "division": "e.g. Bhubaneswar", "min_risk": "0-100, default 45"}),
     _get("exportInspectionList",
          "Writes the ranked inspection list to CSV and returns the row count "
          "and a download link. The rows do not come back through the call.",
          "/screening/export", None,
-         {"min_risk": "0-100", "division": "e.g. Pune East",
+         {"min_risk": "0-100", "division": "e.g. Bhubaneswar",
           "include_documented": "true | false"}),
     _get("getConsumerDocuments",
          "Documents on the consumer's file — receipts, meter photographs, "
@@ -240,7 +240,7 @@ TOOLS = [
          "consumers on each. Locates an area; never evidence against a "
          "consumer.",
          "/dt/balance", None,
-         {"division": "e.g. Pune Rural", "min_loss_pct": "default 12",
+         {"division": "e.g. Ganjam Rural", "min_loss_pct": "default 12",
           "limit": "rows to return, max 100"}),
     _get("explainDTLoss",
          "One transformer's two-year balance, the consumers on it whose "
@@ -254,7 +254,7 @@ TOOLS = [
          "the order-register check on each. TD accounts are the restoration "
          "screen's, not this one's.",
          "/inactive-meters", None,
-         {"division": "e.g. Pune East", "min_kwh": "over 90 days, default 0",
+         {"division": "e.g. Bhubaneswar", "min_kwh": "over 90 days, default 0",
           "include_explained": "true | false", "limit": "rows to return, max 100"}),
     _get("getInactiveMeter",
          "One inactive account: monthly reads from the head-end, status and "
@@ -270,7 +270,7 @@ TOOLS = [
          "nothing. The numbers a utility can quote from its own records. "
          "Optional division, method (random|score-led), since (ISO date).",
          "/inspections/outcomes",
-         query={"division": "e.g. Pune Rural", "method": "random or score-led",
+         query={"division": "e.g. Ganjam Rural", "method": "random or score-led",
                 "since": "ISO date, e.g. 2026-07-01"}),
     _post("recordInspectionOutcome",
           "Record what a vigilance inspection found at a screened consumer's "
@@ -306,7 +306,7 @@ TOOLS = [
          "action, the action first requested where the Advocate brought it "
          "down, the grounds and the exchange reference.",
          "/inspections/referrals",
-         query={"division": "e.g. Pune Rural", "limit": "default 25"}),
+         query={"division": "e.g. Ganjam Rural", "limit": "default 25"}),
     _post("referForVerification",
           "Refer a temporarily disconnected account for field verification of "
           "a suspected illegal restoration: the consumer number, the action "
@@ -327,7 +327,7 @@ TOOLS = [
          "each with the action, the action first requested where the "
          "Advocate brought it down, the grounds and the exchange reference.",
          "/restoration/referrals",
-         query={"division": "e.g. Pune Rural", "limit": "default 25"}),
+         query={"division": "e.g. Ganjam Rural", "limit": "default 25"}),
     _post("issueRecoveryAction",
           "Raise a recovery step on a temporarily disconnected account: the "
           "consumer number, the action (PD_REVIEW to refer for permanent "
@@ -348,7 +348,7 @@ TOOLS = [
          "action, the action first requested where the Advocate brought it "
          "down, the grounds and the exchange reference.",
          "/td/actions",
-         query={"division": "e.g. Pune Rural", "limit": "default 25"}),
+         query={"division": "e.g. Ganjam Rural", "limit": "default 25"}),
     _get("getSignalCalibration",
          "What the inspection outcomes say about each screening signal's "
          "weight: how often it was present at inspected premises, how often "
@@ -389,7 +389,7 @@ TOOLS = [
          "consequence.",
          "/fleet/assets", None,
          {"min_risk": "0-100", "band": "CRITICAL | HIGH | MEDIUM | LOW",
-          "division": "e.g. Pune East", "telemetry_only": "true | false",
+          "division": "e.g. Bhubaneswar", "telemetry_only": "true | false",
           "high_consequence_only": "true | false",
           "limit": "rows, max 100"}),
     _get("getAssetRisk",
@@ -403,7 +403,7 @@ TOOLS = [
          "assets that did not make the risk cut.",
          "/fleet/plan", None,
          {"capacity": "visits; defaults to the monthly capacity",
-          "division": "e.g. Pune East",
+          "division": "e.g. Bhubaneswar",
           "reserve_for_consequence": "visits held back, default 40"}),
     _get("exportAssetRiskList",
          "Writes the ranked asset list to CSV and returns a download link.",
@@ -463,7 +463,7 @@ TOOLS = [
     _get("getWeatherContext",
          "Temperature outlook against the normal-year mean, and festivals and "
          "holidays in the horizon.",
-         "/weather/{area}", {"area": "e.g. Pune East"}),
+         "/weather/{area}", {"area": "e.g. Bhubaneswar"}),
     _get("getComplaintQueue",
          "The month's complaints classified: categories, priorities, owning "
          "departments, SLA status, escalation risk, repeats, safety overrides "
@@ -553,25 +553,25 @@ TOOLS = [
          "/td-consumers", None,
          {"min_outstanding": "rupees, inclusive",
           "min_td_days": "days since disconnection",
-          "division": "e.g. Pune East"}),
+          "division": "e.g. Bhubaneswar"}),
     _get("getDivisionSummary",
          "Division rollup with consumers, TD count, PD conversions, collection "
          "and losses, plus notes on what makes comparisons invalid.",
-         "/divisions/{division}", {"division": "e.g. Pune Rural"}),
+         "/divisions/{division}", {"division": "e.g. Ganjam Rural"}),
     _get("listDivisions", "Every division with denominators included.",
          "/divisions"),
     _get("getCollectionPortfolio",
          "The outstanding book segmented by payment behaviour, with expected "
          "recovery, mean probability and historical response by channel for "
          "each segment.",
-         "/portfolio", None, {"division": "e.g. Pune East; omit for all"}),
+         "/portfolio", None, {"division": "e.g. Bhubaneswar; omit for all"}),
     _get("listCollectionTargets",
          "Accounts ranked by expected recovery (outstanding x probability), "
          "filterable by segment, division, balance and probability. Returns "
          "the matched count and total separately from the rows shown.",
          "/portfolio/accounts", None,
          {"segment": "e.g. recent_deterioration",
-          "division": "e.g. Pune East",
+          "division": "e.g. Bhubaneswar",
           "min_outstanding": "rupees, inclusive",
           "min_probability": "0-1, inclusive",
           "limit": "rows to return, max 100"}),
@@ -594,7 +594,7 @@ TOOLS = [
           "min_outstanding": "rupees, inclusive",
           "min_chronic_risk": "0-1; use to build a campaign against the "
                               "early-warning population",
-          "division": "e.g. Pune East"}),
+          "division": "e.g. Bhubaneswar"}),
     _get("exportDefaulterList",
          "Writes every matching account to a CSV and returns the row count, "
          "the totals, the columns, a download link and five sample rows. The "
@@ -608,7 +608,7 @@ TOOLS = [
           "min_chronic_risk": "0-1",
           "min_outstanding": "rupees, inclusive",
           "min_probability": "0-1",
-          "division": "e.g. Pune East",
+          "division": "e.g. Bhubaneswar",
           "dc_eligible_only": "true | false"}),
     _get("listEarlyWarning",
          "Accounts most likely to become chronic defaulters, ranked on chronic "
@@ -617,7 +617,7 @@ TOOLS = [
          "/portfolio/early-warning", None,
          {"limit": "rows to return, max 100",
           "min_risk": "0-1, inclusive",
-          "division": "e.g. Pune East"}),
+          "division": "e.g. Bhubaneswar"}),
     _get("getRecoveryChannels",
          "Cost per account and monthly capacity of each recovery channel. "
          "Field capacity is the binding constraint on any campaign.",
@@ -630,7 +630,7 @@ TOOLS = [
          "Expected collection for the coming month at current effort, with "
          "the last six forecasts against actuals.",
          "/portfolio/forecast", None,
-         {"division": "e.g. Pune East; omit for all"}),
+         {"division": "e.g. Bhubaneswar; omit for all"}),
 
     # --- consumer outreach: calling, recording, reading the conversation ---
     _get("listOutreachRules",
