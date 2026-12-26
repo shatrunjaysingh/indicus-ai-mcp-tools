@@ -55,7 +55,7 @@ MATERIALISE = 60_000
 # targeting anything.
 AT_RISK_THRESHOLD = 0.72
 
-DIVISIONS = ["Pune East", "Pune West", "Pune Rural"]
+DIVISIONS = ["Bhubaneswar", "Cuttack", "Ganjam Rural"]
 CATEGORIES = ["LT-1 Domestic", "LT-2 Commercial", "HT Industrial", "LT-5 Agricultural"]
 
 # Share of the book by category, and the mean arrears each carries. Commercial
@@ -393,7 +393,7 @@ def _load() -> tuple[list[Account], list[Account], dict, dict]:
     # threshold was left out once and the cache went on serving counts
     # computed at the old value — the tool reported the new threshold
     # beside the old number, which is worse than either alone.
-    key = f"{SEED}-{POPULATION}-{MATERIALISE}-{AT_RISK_THRESHOLD}-v2"
+    key = f"{SEED}-{POPULATION}-{MATERIALISE}-{AT_RISK_THRESHOLD}-v2-odisha"
     cache = Path(__file__).resolve().parent / "_portfolio_cache.json"
     if cache.exists():
         try:

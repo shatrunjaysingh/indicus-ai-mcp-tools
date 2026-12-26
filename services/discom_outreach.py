@@ -268,7 +268,7 @@ _ANSWERS: dict[str, dict[str, list[str]]] = {
     "UNRECORDED_EXPLANATION": {
         "sudden_drop": [
             "Yes — we surrendered part of the load last year. I applied at the "
-            "Hadapsar office, I have the acknowledgement paper. Thirty kilowatts "
+            "Old Town office, I have the acknowledgement paper. Thirty kilowatts "
             "down to fifteen. It should be on your file.",
             "We changed to the domestic tariff in March when the shop closed. I "
             "have the letter. That is why the usage looks different."],

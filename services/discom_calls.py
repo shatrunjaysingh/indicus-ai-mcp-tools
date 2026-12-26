@@ -222,7 +222,7 @@ def _generate() -> tuple[list[Call], dict, dict]:
 
 
 def _load():
-    key = f"{SEED}-{POPULATION}-{AGENTS}-v1"
+    key = f"{SEED}-{POPULATION}-{AGENTS}-v1-odisha"
     cache = Path(__file__).resolve().parent / "_calls_cache.json"
     if cache.exists():
         try:

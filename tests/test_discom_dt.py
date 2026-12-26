@@ -50,7 +50,7 @@ def test_the_balanced_transformer_corroborates_the_surrender() -> None:
     assert e["series"][-1]["input_kwh"] < 0.6 * e["series"][0]["input_kwh"]
 
 
-def test_the_hadapsar_transformer_shows_the_silent_meters() -> None:
+def test_the_old_town_transformer_shows_the_silent_meters() -> None:
     """A gap the consumer screen cannot see: a disconnected consumer recording
     again, and a meter recorded as in a store reporting from the field."""
     e = dt.explain("DT-4587")
@@ -74,28 +74,28 @@ def test_inactive_meters_keep_the_explained_rows_and_rank_the_lead_first() -> No
     assert lead["not_established"].startswith("A reading")
     explained = inactive.one("IA-2208115")
     assert explained["recommended"] == "RECONCILE_RECORDS" and explained["order_reference"] == "NC/2026/0812"
-    out = inactive.listing(division="Pune East", include_explained=False, limit=3)
+    out = inactive.listing(division="Bhubaneswar", include_explained=False, limit=3)
     assert out["meters"][0]["consumer_no"] == "IA-3317702"
     assert all(m["explanation"] is None for m in out["meters"])
     both = inactive.listing(include_explained=True, limit=100)
     assert both["all_divisions"]["explained_by_order_register"] > 0
     assert both["matching"] == both["all_divisions"]["recording_in_window"]
     # A division's own counts sit beside the run's, so neither is read as the other.
-    east = inactive.listing(division="Pune East", include_explained=True, limit=5)
-    assert east["this_selection"]["division"] == "Pune East"
+    east = inactive.listing(division="Bhubaneswar", include_explained=True, limit=5)
+    assert east["this_selection"]["division"] == "Bhubaneswar"
     assert east["this_selection"]["recording_in_window"] == east["matching"] < east["all_divisions"]["recording_in_window"]
 
 
 def test_the_api_serves_both_checks() -> None:
     client = TestClient(app)
-    r = client.get("/dt/balance", params={"division": "Pune Rural", "min_loss_pct": 20, "limit": 5})
+    r = client.get("/dt/balance", params={"division": "Ganjam Rural", "min_loss_pct": 20, "limit": 5})
     assert r.status_code == 200
     body = r.json()
     assert "DT-7745" in [t["dt_id"] for t in body["transformers"]]
     assert body["filters_applied"]["min_loss_pct_boundary"] == "inclusive (>=)"
     assert client.get("/dt/DT-7745/balance").json()["dt_id"] == "DT-7745"
     assert client.get("/dt/DT-0000/balance").status_code == 404
-    r = client.get("/inactive-meters", params={"division": "Pune East", "limit": 2})
+    r = client.get("/inactive-meters", params={"division": "Bhubaneswar", "limit": 2})
     assert r.status_code == 200 and r.json()["meters"][0]["consumer_no"] == "IA-3317702"
     assert client.get("/inactive-meters/IA-3317702").status_code == 200
     assert client.get("/inactive-meters/ZZ-1").status_code == 404

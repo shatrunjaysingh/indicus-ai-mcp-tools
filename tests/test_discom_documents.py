@@ -73,7 +73,7 @@ def test_the_planted_cases_are_in_the_screening_list() -> None:
     """Scene 1 to scene 2 without a seam: the ranked list the agent shows
     contains the consumer whose case it then builds."""
     client = TestClient(app)
-    top = client.get("/screening/accounts", params={"division": "Pune Rural", "min_risk": 91, "limit": 5}).json()
+    top = client.get("/screening/accounts", params={"division": "Ganjam Rural", "min_risk": 91, "limit": 5}).json()
     assert top["accounts"][0]["consumer_no"] == "CM-5561093"
     assert top["accounts"][0]["recommended"] == "INSPECT_URGENT"
     assert "3 tamper events with no work order" in top["accounts"][0]["signals_fired"]

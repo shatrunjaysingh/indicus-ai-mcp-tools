@@ -27,7 +27,7 @@ SEED = 20260905
 POPULATION = 8_000
 NOW = datetime(2026, 9, 2, tzinfo=UTC)
 
-DIVISIONS = ["Pune East", "Pune West", "Pune Rural"]
+DIVISIONS = ["Bhubaneswar", "Cuttack", "Ganjam Rural"]
 
 # Standards of Performance. Hours, and the department that owns the clock.
 SLA = {
@@ -320,7 +320,7 @@ def _generate() -> tuple[list[Complaint], dict]:
 
 
 def _load() -> tuple[list[Complaint], dict]:
-    key = f"{SEED}-{POPULATION}-v1"
+    key = f"{SEED}-{POPULATION}-v1-odisha"
     cache = Path(__file__).resolve().parent / "_complaints_cache.json"
     if cache.exists():
         try:

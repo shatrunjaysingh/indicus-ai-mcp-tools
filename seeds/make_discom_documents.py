@@ -130,7 +130,7 @@ def typed_over(src: bytes, edits: list[tuple[str, str, str]], *, editor: str, sa
 
 def receipt_lines(consumer_no: str, name: str, *, receipt_no: str, paid_on: str, amount: str, mode: str, ref: str) -> list[str]:
     return [
-        "PUNE DISTRIBUTION COMPANY LIMITED",
+        "ODISHA DISTRIBUTION COMPANY LIMITED",
         "Payment receipt",
         "",
         f"Receipt number      {receipt_no}",
@@ -222,11 +222,11 @@ def main() -> None:
     )
     (OUT / "meter-photo-CM-5561093.jpg").write_bytes(recycled)
 
-    # IN-7734021, Deccan Polymers: the genuine receipt for the bill it did pay,
+    # IN-7734021, Kalinga Polymers: the genuine receipt for the bill it did pay,
     # and the inspector's photo as the phone wrote it.
     (OUT / "receipt-IN-7734021.pdf").write_bytes(
         receipt_pdf(
-            receipt_lines("IN-7734021", "Deccan Polymers Pvt Ltd", receipt_no="PR-26081109522", paid_on="11 Aug 2026",
+            receipt_lines("IN-7734021", "Kalinga Polymers Pvt Ltd", receipt_no="PR-26081109522", paid_on="11 Aug 2026",
                           amount="1,84,620.00", mode="NEFT", ref="NEFT-HDFC-R82026081100421"),
             created="D:20260811160915+05'30'",
         )

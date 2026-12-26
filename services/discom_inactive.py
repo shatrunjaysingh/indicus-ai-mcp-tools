@@ -31,11 +31,11 @@ from dataclasses import dataclass
 import discom_data as data
 
 SEED = 20260919
-DIVISIONS = ["Pune East", "Pune West", "Pune Rural"]
+DIVISIONS = ["Bhubaneswar", "Cuttack", "Ganjam Rural"]
 SUBDIVISIONS = {
-    "Pune East": ["Kharadi", "Hadapsar", "Wanowrie"],
-    "Pune West": ["Baner"],
-    "Pune Rural": ["Uruli", "Ranjangaon"],
+    "Bhubaneswar": ["Saheed Nagar", "Old Town", "Nayapalli"],
+    "Cuttack": ["Badambadi"],
+    "Ganjam Rural": ["Hinjilicut", "Chhatrapur"],
 }
 #: Inactive accounts with a smart meter on the service, division scale.
 POPULATION = 9_400
@@ -133,31 +133,31 @@ def _generate() -> list[InactiveMeter]:
 def _planted() -> list[InactiveMeter]:
     """Two hand-written rows on the transformers the demo already visits.
 
-    IA-3317702, Galaxy Mobile Shop, Hadapsar, on DT-4587 beside Ravi Traders:
+    IA-3317702, Galaxy Mobile Shop, Old Town, on DT-4587 beside Ravi Traders:
     permanently disconnected in Nov 2025 with the dues written off and the
     meter recorded as removed to store — and the head-end has 1,230 kWh from
     that meter in the last 90 days. No order of any kind against the meter or
     the premises. The lead.
 
-    IA-2208115, Baner: PD in Feb 2026, meter reissued to a new connection on
+    IA-2208115, Badambadi: PD in Feb 2026, meter reissued to a new connection on
     order NC/2026/0812 that the head-end was never told about. Explained; the
     fix is in the records, not in the field.
     """
     return [_finish(m) for m in (
         InactiveMeter(
-            consumer_no="IA-3317702", meter_no="MT-55210077", division="Pune East",
-            subdivision="Hadapsar", dt="DT-4587", category="LT-2 Commercial",
+            consumer_no="IA-3317702", meter_no="MT-55210077", division="Bhubaneswar",
+            subdivision="Old Town", dt="DT-4587", category="LT-2 Commercial",
             status="meter_removed_per_record", status_since="2025-11-14",
             kwh_by_month=[390, 410, 430], kwh_90d=1_230, explanation=None, order_reference=None,
             note=("PD on 2025-11-14 after write-off of Rs 41,600; meter MT-55210077 "
-                  "recorded as removed to Hadapsar store on 2025-11-20. The head-end "
+                  "recorded as removed to Old Town store on 2025-11-20. The head-end "
                   "shows the meter reporting from the field with a steady "
                   "shop-hours profile. No NC, RC or meter-reissue order against the "
                   "meter or Shop 9, Market Road."),
         ),
         InactiveMeter(
-            consumer_no="IA-2208115", meter_no="MT-44120955", division="Pune West",
-            subdivision="Baner", dt="DT-3312", category="LT-1 Domestic",
+            consumer_no="IA-2208115", meter_no="MT-44120955", division="Cuttack",
+            subdivision="Badambadi", dt="DT-3312", category="LT-1 Domestic",
             status="permanently_disconnected", status_since="2026-02-03",
             kwh_by_month=[310, 295, 330], kwh_90d=935,
             explanation="meter reissued to a new connection, head-end not updated",
