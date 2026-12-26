@@ -792,8 +792,18 @@ def list_early_warning(limit: int = 20, min_risk: float = 0.5,
 def export_list(segment: str | None = None, min_chronic_risk: float = 0,
                 min_outstanding: float = 0, min_probability: float = 0,
                 division: str | None = None,
-                dc_eligible_only: bool = False) -> dict:
+                dc_eligible_only: bool = False,
+                call_campaign: bool = False,
+                test_phones: str | None = None) -> dict:
     """Export the full matching list to CSV, and return where it is.
+
+    **call_campaign=true** writes a file the platform's Call Dashboard takes as
+    it is, for a press-a-key reminder that says each customer's own name,
+    amount and due date: columns Phone, Name, Consumer No, Amount, Due Date,
+    Language. This is demo data, so it is never given customers' numbers:
+    `test_phones` (required, comma-separated, at most 10) are the numbers that
+    will ring, one row each, on the top matching accounts by expected
+    recovery. Ask the person for their test numbers if they have not given them.
 
     **The rows do not come back through this call.** A list of fifty thousand
     accounts costs nothing to write to a file and a great deal to pass through
@@ -805,6 +815,9 @@ def export_list(segment: str | None = None, min_chronic_risk: float = 0,
     Scans the whole book rather than the materialised pools, so an export is
     complete rather than the top slice of a ranking.
     """
+    if call_campaign:
+        return _call_campaign_file(segment, min_chronic_risk, min_outstanding, min_probability,
+                                   division, dc_eligible_only, test_phones)
     exports = Path(__file__).resolve().parent / "_exports"
     exports.mkdir(exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
@@ -874,6 +887,89 @@ def export_list(segment: str | None = None, min_chronic_risk: float = 0,
         "preview": preview,
         "note": ("Full list written to the file. Open it in Excel or import it "
                  "to the field system; do not ask for the rows in chat."),
+    }
+
+
+def _phones(raw: str | None) -> list[str]:
+    """Test numbers as +91XXXXXXXXXX; refuses anything that is not a 10-digit Indian mobile."""
+    out: list[str] = []
+    for part in (raw or "").replace(";", ",").split(","):
+        digits = "".join(ch for ch in part if ch.isdigit())
+        if not digits:
+            continue
+        if len(digits) == 12 and digits.startswith("91"):
+            digits = digits[2:]
+        if len(digits) != 10 or digits[0] not in "6789":
+            raise HTTPException(400, f"Not a 10-digit Indian mobile number: {part.strip()!r}.")
+        out.append("+91" + digits)
+    if not out:
+        raise HTTPException(400, "A call file needs test_phones: the numbers that will ring (this is demo data).")
+    if len(out) > 10:
+        raise HTTPException(400, "At most 10 test numbers.")
+    return out
+
+
+def _person(consumer_no: str) -> tuple[str, str]:
+    """A made-up name and a bill due date for a demo account, the same every time."""
+    import hashlib
+    from datetime import date, timedelta
+
+    import discom_master as master
+
+    h = int(hashlib.sha256(consumer_no.encode()).hexdigest(), 16)
+    name = f"{master.FIRST[h % len(master.FIRST)]} {master.LAST[(h // 97) % len(master.LAST)]}"
+    due = date(2026, 12, 20) + timedelta(days=h % 21)
+    return name, f"{due.day} {due.strftime('%B %Y')}"
+
+
+def _call_campaign_file(segment, min_chronic_risk, min_outstanding, min_probability,
+                        division, dc_eligible_only, test_phones) -> dict:
+    import heapq
+
+    phones = _phones(test_phones)
+    top: list[tuple[float, str, object]] = []
+    matched = 0
+    for a in portfolio.stream_book():
+        if segment and a.segment != segment:
+            continue
+        if a.chronic_risk < min_chronic_risk or a.outstanding < min_outstanding:
+            continue
+        if a.payment_probability < min_probability:
+            continue
+        if division and a.division != division:
+            continue
+        if dc_eligible_only and not a.dc_eligible:
+            continue
+        matched += 1
+        item = (a.expected_recovery, a.consumer_no, a)
+        if len(top) < len(phones):
+            heapq.heappush(top, item)
+        elif item > top[0]:
+            heapq.heapreplace(top, item)
+    chosen = [a for _, _, a in sorted(top, reverse=True)]
+    exports = Path(__file__).resolve().parent / "_exports"
+    exports.mkdir(exist_ok=True)
+    name = f"call-campaign-{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}.csv"
+    columns = ["Phone", "Name", "Consumer No", "Amount", "Due Date", "Language"]
+    rows = []
+    for phone, a in zip(phones, chosen):
+        person, due = _person(a.consumer_no)
+        rows.append({"Phone": phone, "Name": person, "Consumer No": a.consumer_no,
+                     "Amount": f"{round(a.outstanding):,}", "Due Date": due, "Language": "Odia"})
+    with (exports / name).open("w", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=columns)
+        writer.writeheader()
+        writer.writerows(rows)
+    return {
+        "rows": len(rows),
+        "matched_accounts": matched,
+        "file": name,
+        "download_url": f"{PUBLIC_BASE_URL}/discom/exports/{name}",
+        "columns": columns,
+        "preview": rows,
+        "how_to_use": ("Upload this file on the Call Dashboard with a press-a-key message that speaks "
+                       "{Name}, {Amount} and {Due Date} (1 = wants to pay, 2 = has a question; both become leads). "
+                       "Each row rings one of the test numbers given, never a real customer."),
     }
 
 

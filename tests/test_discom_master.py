@@ -36,3 +36,17 @@ def test_some_records_are_wrong_on_purpose_and_some_have_gps():
     assert with_gps and all(not c.planted for c in with_gps)
     # Village addresses read the way bills write them.
     assert any(c.address.startswith("At-") and "Dist-" in c.address for c in master.CONSUMERS)
+
+
+def test_a_call_campaign_file_rings_only_the_test_numbers():
+    """The demo book is never given real numbers: a call file needs test numbers,
+    one row each, with a name, amount and due date to speak."""
+    r = client.get("/portfolio/export", params={"division": "Bhubaneswar", "call_campaign": True})
+    assert r.status_code == 400 and "test_phones" in r.json()["detail"]
+    r = client.get("/portfolio/export", params={"division": "Bhubaneswar", "call_campaign": True,
+                                                "test_phones": "98000 00001, +91 98000 00002"})
+    body = r.json()
+    assert r.status_code == 200 and body["rows"] == 2 and body["columns"][0] == "Phone"
+    assert [p["Phone"] for p in body["preview"]] == ["+919800000001", "+919800000002"]
+    assert all(p["Name"] and p["Amount"] and p["Due Date"] for p in body["preview"])
+    assert client.get("/portfolio/export", params={"call_campaign": True, "test_phones": "12345"}).status_code == 400

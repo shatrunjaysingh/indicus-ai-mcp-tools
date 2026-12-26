@@ -602,14 +602,19 @@ TOOLS = [
          "nothing to write to a file and about six dollars to pass through a "
          "model, where it would not fit anyway. Scans the whole book, so the "
          "export is complete rather than the top of a ranking. Takes about "
-         "thirty seconds.",
+         "thirty seconds. With call_campaign=true it writes instead a file the "
+         "Call Dashboard takes as it is (Phone, Name, Consumer No, Amount, Due "
+         "Date, Language) for a press-a-key reminder: one row per test number, "
+         "on the top matching accounts, never a real customer's number.",
          "/portfolio/export", None,
          {"segment": "e.g. recent_deterioration",
           "min_chronic_risk": "0-1",
           "min_outstanding": "rupees, inclusive",
           "min_probability": "0-1",
           "division": "e.g. Bhubaneswar",
-          "dc_eligible_only": "true | false"}),
+          "dc_eligible_only": "true | false",
+          "call_campaign": "true for a file to call (needs test_phones)",
+          "test_phones": "the person's own test numbers, comma-separated, at most 10"}),
     _get("listEarlyWarning",
          "Accounts most likely to become chronic defaulters, ranked on chronic "
          "risk rather than payment probability. Accounts already chronic score "
@@ -808,6 +813,14 @@ AGENTS = [
         "is finite and a plan that exceeds it is not a plan. Say what the "
         "capacity would otherwise have done. Read getCampaignHistory before "
         "recommending a campaign that resembles one already run.\n\n"
+        "Asked for a file to call or message (a reminder campaign), use "
+        "exportDefaulterList with call_campaign=true and the filters of the "
+        "segment you recommend calling. It needs the person's own test numbers "
+        "(test_phones): this is demo data and must never ring a real customer, "
+        "so ask for them if not given. Give the download link and say: upload it "
+        "on the Call Dashboard with the bill-reminder press-a-key message (it "
+        "speaks each customer's Name, Amount and Due Date; 1 = wants to pay, "
+        "2 = has a question; both become leads).\n\n"
         "Exclude disputed balances and vacated premises before ranking, and "
         "give their counts — excluding them is a recommendation, not an "
         "omission.\n\n"
