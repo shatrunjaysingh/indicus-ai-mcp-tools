@@ -55,3 +55,24 @@ def test_the_call_file_accounts_are_known_to_the_sample_billing_system():
     assert row["Phone"] == "+918826889512"
     adopted = kp.DB["adopted"][row["Consumer No"]]
     assert adopted["name"] == row["Name"] and kp.DB["phones"][row["Consumer No"]]["mobile"] == "+918826889512"
+
+
+def test_a_call_file_rings_households_unless_another_category_is_asked_for():
+    import discom_portfolio as portfolio
+
+    def file(**extra):
+        r = client.get("/portfolio/export", params={
+            "division": "Bhubaneswar", "call_campaign": "true", "test_phones": "+918826889512,+919031974521",
+            **extra})
+        assert r.status_code == 200, r.text
+        return r.json()["preview"]
+
+    by_no = {}
+    for a in portfolio.stream_book():
+        by_no[a.consumer_no] = a
+    homes = file()
+    assert homes and all(by_no[r["Consumer No"]].category == "LT-1 Domestic" for r in homes)
+    # A household bill a person would recognise, not lakhs of industrial arrears.
+    assert all(by_no[r["Consumer No"]].outstanding < 100_000 for r in homes)
+    assert all(by_no[r["Consumer No"]].category == "HT Industrial" for r in file(category="HT Industrial"))
+    assert client.get("/portfolio/export", params={"category": "Mansion"}).status_code == 400

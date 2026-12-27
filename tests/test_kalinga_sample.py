@@ -105,3 +105,16 @@ def test_accounts_from_a_call_file_are_known_here_for_lookups_promises_and_compl
     assert c["complaint"]["consumer_number"] == "IN-991814"
     # Never a number that is not a whole mobile.
     assert kp.adopt([{"consumer_no": "IN-1", "name": "x", "mobile": "12", "amount": 1, "due_date": "2027-01-01"}]) == 0
+
+
+def test_a_test_phone_finds_the_account_its_newest_call_file_gave_it():
+    kp.adopt([{"consumer_no": "IN-991814", "name": "Dillip Reddy", "mobile": "+918826889512",
+               "amount": 9000.0, "due_date": "2027-01-09"}])
+    kp.adopt([{"consumer_no": "DL-700123", "name": "Asha Patra", "mobile": "+918826889512",
+               "amount": 4200.0, "due_date": "2027-01-10"}])
+    found = client.get("/accounts", params={"phone": "+918826889512"}).json()
+    assert [a["name"] for a in found["accounts"]] == ["Asha Patra"]
+    # The account itself is still there to look up by its number.
+    assert client.get("/accounts/IN-991814").json()["name"] == "Dillip Reddy"
+    due = client.get("/bills/due").json()["bills"]
+    assert [b["consumer_name"] for b in due if b["mobile"] == "+918826889512"] == ["Asha Patra"]
