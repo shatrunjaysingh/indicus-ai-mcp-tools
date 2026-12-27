@@ -870,8 +870,7 @@ def export_list(segment: str | None = None, min_chronic_risk: float = 0,
                 continue
             if dc_eligible_only and not a.dc_eligible:
                 continue
-            sig = td.silent_signals(a)
-            record = {c: (sig[c] if c in sig else getattr(a, c)) for c in columns}
+            record = {c: getattr(a, c) for c in columns}
             writer.writerow(record)
             rows += 1
             total_due += a.outstanding
@@ -2317,7 +2316,9 @@ def restoration_export(min_risk: int = 70, include_blocked: bool = False) -> dic
                 continue
             if not include_blocked and a.restoration_blocked_by:
                 continue
-            record = {c: getattr(a, c) for c in columns}
+            # The transformer and neighbour figures are worked out, not stored.
+            sig = td.silent_signals(a)
+            record = {c: (sig[c] if c in sig else getattr(a, c)) for c in columns}
             writer.writerow(record)
             rows += 1
             if len(preview) < 5:
