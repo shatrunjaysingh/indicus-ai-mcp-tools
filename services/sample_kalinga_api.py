@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import hashlib
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 import discom_master as master
 from fastapi import Depends, FastAPI, HTTPException, Query
@@ -60,7 +61,11 @@ def _h(*parts: str) -> int:
 def _bill(cn: str) -> dict:
     """The latest bill, the same every day relative to today: about a third
     overdue (with arrears of one to three months), a third due within two
-    weeks, the rest paid."""
+    weeks, the rest paid. An adopted account's bill is the one its call file
+    gave (adopt, below)."""
+    if cn in DB["adopted"]:
+        a = DB["adopted"][cn]
+        return {"amount": float(a["amount"]), "months": 1, "due_date": a["due_date"], "status": "Unpaid"}
     c = CONSUMERS[cn]
     h = _h(cn, "bill")
     monthly = (450 + h % 2150) if c.category == "Domestic" else (2500 + h % 12500)
@@ -75,7 +80,7 @@ def _bill(cn: str) -> dict:
 
 
 def _seed() -> dict[str, dict]:
-    return {"phones": {}, "payments": {}, "ebill": {}, "promises": {}, "complaints": {}, "outages": {}}
+    return {"phones": {}, "payments": {}, "ebill": {}, "promises": {}, "complaints": {}, "outages": {}, "adopted": {}}
 
 
 DB = TestData(SLUG, _seed)
@@ -84,8 +89,36 @@ DB = TestData(SLUG, _seed)
 def _consumer(cn: str):
     c = CONSUMERS.get(cn.strip().upper()) or CONSUMERS.get(cn.strip())
     if c is None:
+        a = DB["adopted"].get(cn.strip().upper()) or DB["adopted"].get(cn.strip())
+        if a is not None:
+            return SimpleNamespace(consumer_no=a["consumer_no"], name=a["name"], address=a.get("address", ""),
+                                   division=a.get("division", ""), feeder="", dt="", category=a.get("category", ""),
+                                   subdivision="")
         raise HTTPException(404, f"No consumer {cn}.")
     return c
+
+
+def adopt(rows: list[dict]) -> int:
+    """Accounts from a call file another sample system wrote (the DISCOM
+    arrears book's Call Dashboard file), so a call about one of them can look
+    it up, take a promise or a complaint here: the same name, test phone,
+    amount and due date the call speaks. Only test phones are ever given."""
+    n = 0
+    for r in rows:
+        cn = str(r.get("consumer_no") or "").strip()
+        try:
+            mobile = valid_mobile(str(r.get("mobile") or ""))
+        except HTTPException:
+            continue
+        if not cn or not mobile:
+            continue
+        DB["adopted"][cn] = {"consumer_no": cn, "name": r.get("name") or cn, "amount": float(r["amount"]),
+                             "due_date": r["due_date"], "division": r.get("division", ""),
+                             "category": r.get("category", "")}
+        DB["phones"][cn] = {"mobile": mobile, "language": r.get("language") or LANGUAGE}
+        n += 1
+    DB.save()
+    return n
 
 
 def _area(c) -> str:

@@ -88,3 +88,20 @@ def test_a_link_asked_for_by_another_container_uses_the_public_address(monkeypat
     assert row["payment_link"] == f"https://example.test/kalinga/pay/{row['consumer_number']}"
     own = client.get("/bills/due", headers={"host": "localhost:8304"}).json()["bills"][0]
     assert own["payment_link"].startswith("https://localhost:8304/")
+
+
+def test_accounts_from_a_call_file_are_known_here_for_lookups_promises_and_complaints():
+    n = kp.adopt([{"consumer_no": "IN-991814", "name": "Dillip Reddy", "mobile": "+918826889512",
+                   "amount": 756313.2, "due_date": "2027-01-09", "language": "or-IN"}])
+    assert n == 1
+    acc = client.get("/accounts/IN-991814").json()
+    assert acc["name"] == "Dillip Reddy" and acc["mobile"] == "+918826889512"
+    bill = client.get("/accounts/IN-991814/bills").json()
+    assert bill["mobile"] == "+918826889512" and bill["bills"][0]["amount"] == 756313.2
+    assert bill["bills"][0]["due_date"] == "2027-01-09" and bill["bills"][0]["status"] == "Unpaid"
+    p = client.post("/accounts/IN-991814/promise", json={"promise_date": "2027-01-05"}).json()
+    assert p["amount"] == 756313.2
+    c = client.post("/complaints", json={"consumer_number": "IN-991814", "category": "Bill problem"}).json()
+    assert c["complaint"]["consumer_number"] == "IN-991814"
+    # Never a number that is not a whole mobile.
+    assert kp.adopt([{"consumer_no": "IN-1", "name": "x", "mobile": "12", "amount": 1, "due_date": "2027-01-01"}]) == 0
