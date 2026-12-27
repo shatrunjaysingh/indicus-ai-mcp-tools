@@ -102,19 +102,26 @@ TOOLS = [
          "TD accounts showing consumption after disconnection, and how many "
          "survive scrutiny: what was excluded for estimated reads or an "
          "unconfirmed disconnection, and how many paid just before consumption "
-         "resumed.",
+         "resumed. Also the silent cases: meter reads zero but the "
+         "transformer's loss rose, or a neighbour's meter jumped, by about what "
+         "the premises used to take — with the documented explanations excluded.",
          "/restoration/screening"),
     _get("listRestorationCases",
          "Suspected illegal restorations ranked by risk, each with the four "
-         "figures the case rests on.",
+         "figures the case rests on, its kind, and the transformer and "
+         "neighbour figures where the case rests on those.",
          "/restoration/cases", None,
          {"min_risk": "0-100, default 70", "division": "e.g. Bhubaneswar",
           "include_blocked": "true | false",
+          "kind": "meter_consumption | dt_loss | neighbour_supply | dt_and_neighbour",
           "limit": "rows to return, max 100"}),
     _get("getRestorationCase",
          "One suspected restoration laid out as its four figures — "
          "disconnection, expected consumption, actual consumption, gap — with "
-         "the alternative explanations and the risk factors.",
+         "the alternative explanations, the risk factors, and what the meter "
+         "cannot show: the transformer's input, billed and loss before and "
+         "after, any documented reason for a loss rise, and neighbours whose "
+         "consumption jumped (with any documented reason).",
          "/restoration/cases/{consumer_no}", {"consumer_no": "e.g. TD-524818"}),
     _get("buildRestorationTasks",
          "Generates inspection task specifications for the confirmed cases, "
@@ -123,7 +130,8 @@ TOOLS = [
          "to any system of record.",
          "/restoration/tasks", None,
          {"limit": "tasks to return, max 100", "division": "e.g. Bhubaneswar",
-          "min_risk": "0-100, default 70"}),
+          "min_risk": "0-100, default 70",
+          "kind": "meter_consumption | dt_loss | neighbour_supply | dt_and_neighbour"}),
     _get("exportRestorationCases",
          "Writes the restoration case list to CSV and returns a download link.",
          "/restoration/export", None,
@@ -1124,6 +1132,24 @@ AGENTS = [
         "ledger has not caught up with.\n\n"
         "You decide whether post-disconnection consumption is unauthorised "
         "restoration or the utility's own record being wrong.\n\n"
+        "A meter that reads zero is not proof the premises is off. Two silent "
+        "signals catch power taken around the meter: the transformer's loss "
+        "(input minus billed) rising after the disconnection by about what the "
+        "premises used to take — hooked to the line — and a neighbour on the "
+        "same transformer whose meter jumped by about that much — fed from next "
+        "door. Give the figures: the premises' old monthly use, the loss before "
+        "and after, the neighbour's before and after, and the share of old use "
+        "each represents.\n\n"
+        "Weigh them honestly. A transformer signal names the transformer, not "
+        "the house: anyone on it could be the cause, so on its own it is a "
+        "reason to survey, not to accuse — the score is capped at 55 unless the "
+        "premises is seen occupied or a neighbour's jump points at it. A "
+        "documented reason (summer overload, a late line repair, a replaced "
+        "transformer meter; new occupants, a sanctioned load enhancement, a "
+        "registered business next door) takes the signal away; say so. Most "
+        "transformers have no meter, and a small premises hooked to the line is "
+        "inside the transformer's normal wander — say what cannot be seen rather "
+        "than implying it was checked.\n\n"
         "Give four figures every time: disconnection date and method, expected "
         "consumption, actual consumption by period, and the gap.\n\n"
         "Before concluding restoration, establish that the disconnection was "
@@ -1131,7 +1157,10 @@ AGENTS = [
         "order raised and closed in the system with no field record is a "
         "process failure, not an offence, and caps your risk score. Only "
         "actual meter reads count; a case built on estimated reads is not a "
-        "case.",
+        "case. For a silent case there are no reads to count: the case is the "
+        "transformer and neighbour figures, and the inspection looks for a "
+        "direct connection or a cable from next door, never for meter "
+        "tampering.",
     ),
     (
         "complaint", "Complaint AI", "fast", "complaint-ai",
