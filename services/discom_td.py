@@ -38,6 +38,10 @@ DIVISIONS = ["Bhubaneswar", "Cuttack", "Ganjam Rural"]
 FIELD_CAPACITY_PER_MONTH = 2_500
 FIELD_COST_PER_VISIT = 340.0
 
+#: Month-to-month wander in a transformer's loss with nothing changed: a rise
+#: inside it is noise (silent_signals).
+DT_NOISE_KWH = 250
+
 CATEGORIES = {
     "LT-1 Domestic":     {"share": 0.61, "mean_due": 14_000, "sd": 9_000},
     "LT-2 Commercial":   {"share": 0.24, "mean_due": 62_000, "sd": 48_000},
@@ -99,6 +103,30 @@ class TDAccount:
     restoration_risk: int = 0
     restoration_factors: dict = field(default_factory=dict)
     restoration_blocked_by: str | None = None
+    # --- silent restoration: what the meter cannot show -------------------
+    # The disconnected meter reads zero, but the premises is drawing power:
+    # hooked straight to the line (the transformer's loss rises by about what
+    # the premises used to take) or fed through a neighbour (the neighbour's
+    # meter jumps by about that much). Monthly averages, kWh, before and after
+    # the disconnection.
+    dt_id: str = ""
+    #: Only where the transformer has its own meter; most do not.
+    dt_metered: bool = False
+    dt_input_before_kwh: int = 0
+    dt_input_after_kwh: int = 0
+    dt_billed_before_kwh: int = 0
+    dt_billed_after_kwh: int = 0
+    #: A documented reason the transformer's loss moved (summer overload, a
+    #: line fault) and the kWh it accounts for.
+    dt_loss_explanation: str | None = None
+    dt_loss_explained_kwh: int = 0
+    neighbours_checked: int = 0
+    #: Neighbours on the same transformer whose consumption jumped after the
+    #: disconnection, each with any documented reason (new occupants, a load
+    #: enhancement) that explains it.
+    neighbour_jumps: list = field(default_factory=list)
+    #: meter_consumption | dt_loss | neighbour_supply | dt_and_neighbour | ""
+    restoration_kind: str = ""
 
 
 def _recoverable(a: TDAccount) -> float:
@@ -217,7 +245,7 @@ def _restoration_risk(a: TDAccount) -> tuple[int, dict, str | None]:
     that counts them accuses people of using power that nobody measured.
     """
     if a.consumption_after_td_kwh <= 0:
-        return 0, {}, None
+        return _silent_risk(a)
 
     blocked = None
     if not a.executed_and_acknowledged:
@@ -254,12 +282,186 @@ def _restoration_risk(a: TDAccount) -> tuple[int, dict, str | None]:
     if a.payment_near_restart:
         f["payment_before_restart"] = -34.0
 
+    # The transformer and the neighbours corroborate, they do not decide:
+    # recorded consumption on an actual read is already the case.
+    silent = silent_signals(a)
+    if silent["dt_unmetered_share"] >= 0.5:
+        f["transformer_loss_rose"] = 6.0
+
     score = int(round(max(0.0, min(100.0, sum(f.values())))))
     if blocked:
         # Capped, not zeroed: it is still worth looking at, but it cannot carry
         # an enforcement action until the blocking fact is resolved.
         score = min(score, 30)
     return score, {k: v for k, v in f.items() if v}, blocked
+
+
+def dt_loss(a: TDAccount) -> tuple[int, int]:
+    """The transformer's monthly loss (input minus billed), before and after."""
+    return (a.dt_input_before_kwh - a.dt_billed_before_kwh,
+            a.dt_input_after_kwh - a.dt_billed_after_kwh)
+
+
+def silent_signals(a: TDAccount) -> dict:
+    """What the transformer and the neighbours say, as shares of what the
+    premises used to take each month.
+
+    dt_unmetered_share — the rise in the transformer's loss after the
+    disconnection, less any documented reason for it, over the premises' old
+    monthly use. About 1.0 means something on this transformer now draws
+    roughly what the premises used to, unmetered. It names the transformer,
+    not the house: anyone on it could be the cause.
+
+    neighbour_share — unexplained jumps in neighbours' metered consumption over
+    the premises' old monthly use. About 1.0 means a neighbour now takes about
+    what the premises used to — the premises may be fed from next door.
+    """
+    pre = a.pre_td_monthly_avg or 1
+    out = {"dt_metered": a.dt_metered, "dt_loss_before_kwh": None,
+           "dt_loss_after_kwh": None, "dt_loss_rise_kwh": None,
+           "dt_loss_explained_kwh": a.dt_loss_explained_kwh,
+           "dt_loss_explanation": a.dt_loss_explanation,
+           "dt_unmetered_estimate_kwh": 0, "dt_unmetered_share": 0.0,
+           "neighbours_checked": a.neighbours_checked,
+           "neighbour_jump_unexplained_kwh": 0,
+           "neighbour_jump_explained_kwh": 0, "neighbour_share": 0.0}
+    if a.dt_metered:
+        before, after = dt_loss(a)
+        rise = after - before
+        unmetered = max(0, rise - a.dt_loss_explained_kwh)
+        # A transformer's loss wanders by a couple of hundred kWh a month on
+        # its own; a rise inside that is noise, whatever share it makes.
+        if unmetered < DT_NOISE_KWH:
+            unmetered = 0
+        out.update(dt_loss_before_kwh=before, dt_loss_after_kwh=after,
+                   dt_loss_rise_kwh=rise, dt_unmetered_estimate_kwh=unmetered,
+                   dt_unmetered_share=round(unmetered / pre, 2))
+    jump = sum(n["after_kwh"] - n["before_kwh"] for n in a.neighbour_jumps
+               if not n.get("explanation"))
+    explained = sum(n["after_kwh"] - n["before_kwh"] for n in a.neighbour_jumps
+                    if n.get("explanation"))
+    out.update(neighbour_jump_unexplained_kwh=jump,
+               neighbour_jump_explained_kwh=explained,
+               neighbour_share=round(jump / pre, 2))
+    return out
+
+
+def _silent_risk(a: TDAccount) -> tuple[int, dict, str | None]:
+    """Risk of a restoration the disconnected meter cannot show, 0-100.
+
+    The meter reads zero, which is what a disconnection should look like. The
+    case rests instead on the transformer's loss rising, or a neighbour's
+    consumption jumping, by about what the premises used to take — and on
+    nothing documented explaining either.
+
+    A transformer signal alone is capped at 55: it says someone on that
+    transformer is drawing power unmetered, not that it is this premises. Only
+    a matching size, site evidence or a neighbour jump points it at the house.
+    The same execution cap as metered cases applies: if the disconnection was
+    never confirmed, there is nothing to have restored.
+    """
+    s = silent_signals(a)
+    dt, nb = s["dt_unmetered_share"], s["neighbour_share"]
+    if dt < 0.4 and nb < 0.4:
+        return 0, {}, None
+
+    f: dict[str, float] = {}
+    if dt >= 0.4:
+        # Closest to 1.0 is strongest: a rise far bigger than the premises
+        # ever used is somebody else's load.
+        fit = 1.0 - min(1.0, abs(dt - 1.0))
+        f["transformer_loss_matches_old_use"] = round(14 + fit * 30, 1)
+    if nb >= 0.4:
+        fit = 1.0 - min(1.0, abs(nb - 1.0))
+        f["neighbour_jump_matches_old_use"] = round(14 + fit * 30, 1)
+    if dt >= 0.4 and nb >= 0.4:
+        f["both_signals"] = 8.0
+    f["confirmed_execution"] = 14.0 if a.executed_and_acknowledged else 0.0
+    f["site_evidence"] = {
+        "occupied_trading": 16.0, "occupied_residential": 12.0,
+        "not_surveyed": 0.0, "locked_vacant": -18.0,
+        "premises_demolished": -30.0,
+    }[a.survey_finding]
+
+    blocked = None
+    if not a.executed_and_acknowledged:
+        blocked = "disconnection not confirmed executed in the field"
+
+    score = round(max(0.0, min(100.0, sum(f.values()))))
+    if nb < 0.4 and a.survey_finding not in ("occupied_trading", "occupied_residential"):
+        # The transformer alone, with nobody seen living or trading there.
+        score = min(score, 55)
+    if blocked:
+        score = min(score, 30)
+    return score, {k: v for k, v in f.items() if v}, blocked
+
+
+def _kind(a: TDAccount) -> str:
+    if a.consumption_after_td_kwh > 0:
+        return "meter_consumption"
+    if a.restoration_risk <= 0:
+        return ""
+    s = silent_signals(a)
+    dt, nb = s["dt_unmetered_share"] >= 0.4, s["neighbour_share"] >= 0.4
+    return "dt_and_neighbour" if dt and nb else "dt_loss" if dt else "neighbour_supply" if nb else ""
+
+
+#: What can explain a transformer's loss rising, other than theft.
+DT_EXPLANATIONS = ("summer overload: loss rose on every transformer of the feeder",
+                   "LT line fault repaired late in the period",
+                   "meter on the transformer replaced mid-period")
+#: What can explain a neighbour's consumption jumping, other than feeding next door.
+NEIGHBOUR_EXPLANATIONS = ("new occupants registered at the address",
+                          "load enhancement sanctioned (air conditioner)",
+                          "home business registered")
+
+
+def _silent(rng: random.Random, a: TDAccount, i: int, hooked: str) -> None:
+    """Give the account its transformer and neighbours, consistent with
+    `hooked`: "" (truly off), "line" (hooked to the line) or "neighbour" (fed
+    from next door). Look-alikes come from the documented explanations."""
+    pre = a.pre_td_monthly_avg
+    a.dt_id = f"DT-{a.subdivision[:3].upper()}-{(i % 97) + 1:03d}"
+    # About one transformer in three has a meter of its own.
+    a.dt_metered = rng.random() < (0.7 if hooked else 0.35)
+    billed_before = rng.randint(6_000, 22_000)
+    loss_before = int(billed_before * rng.uniform(0.06, 0.16))
+    # The premises leaves billed sales when disconnected.
+    billed_after = billed_before - pre + rng.randint(-150, 150)
+    loss_after = loss_before + rng.randint(-120, 120)
+    if hooked == "line":
+        loss_after += int(pre * rng.uniform(0.8, 1.15))
+    elif rng.random() < 0.08:
+        # Innocent: the loss rose for a documented reason.
+        why = rng.choice(DT_EXPLANATIONS)
+        extra = int(pre * rng.uniform(0.7, 1.3))
+        loss_after += extra
+        a.dt_loss_explanation, a.dt_loss_explained_kwh = why, extra
+    a.dt_billed_before_kwh, a.dt_billed_after_kwh = billed_before, billed_after
+    a.dt_input_before_kwh = billed_before + loss_before
+    a.dt_input_after_kwh = billed_after + loss_after
+    if not a.dt_metered:
+        a.dt_input_before_kwh = a.dt_input_after_kwh = 0
+    a.neighbours_checked = rng.randint(4, 14)
+    jumps = []
+    if hooked == "neighbour":
+        before = rng.randint(90, 400)
+        jumps.append({"consumer_no": f"NB-{700000 + i}", "before_kwh": before,
+                      "after_kwh": before + int(pre * rng.uniform(0.75, 1.1)),
+                      "explanation": None})
+    elif rng.random() < 0.07:
+        before = rng.randint(90, 400)
+        jumps.append({"consumer_no": f"NB-{700000 + i}", "before_kwh": before,
+                      "after_kwh": before + int(pre * rng.uniform(0.7, 1.2)),
+                      "explanation": rng.choice(NEIGHBOUR_EXPLANATIONS)})
+    for n in jumps:
+        # A neighbour's extra use goes through their meter: billed, and drawn
+        # from the transformer, so it leaves the transformer's loss where it was.
+        extra = n["after_kwh"] - n["before_kwh"]
+        a.dt_billed_after_kwh += extra
+        if a.dt_metered:
+            a.dt_input_after_kwh += extra
+    a.neighbour_jumps = jumps
 
 
 def _generate() -> tuple[list[TDAccount], dict]:
@@ -271,6 +473,9 @@ def _generate() -> tuple[list[TDAccount], dict]:
     meters = list(METER_STATES)
     meter_w = list(METER_STATES.values())
 
+    # A second stream for the transformer and neighbours, so adding them left
+    # every figure the first stream draws exactly as it was.
+    rng2 = random.Random(SEED + 7)
     heap: list[tuple[int, int, TDAccount]] = []
     built: list[TDAccount] = []
     agg = {
@@ -280,6 +485,11 @@ def _generate() -> tuple[list[TDAccount], dict]:
         "restoration": {"with_consumption": 0, "risk_70_plus": 0,
                         "blocked_execution": 0, "blocked_estimated": 0,
                         "payment_near_restart": 0},
+        "silent": {"zero_reads_with_signal": 0, "risk_70_plus": 0,
+                   "by_kind": {"dt_loss": 0, "neighbour_supply": 0, "dt_and_neighbour": 0},
+                   "dt_metered_accounts": 0, "dt_rise_explained": 0,
+                   "neighbour_jump_explained": 0, "capped_transformer_only": 0,
+                   "blocked_execution": 0},
         "by_division": {d: {"accounts": 0, "recoverable": 0.0, "expected": 0.0}
                         for d in DIVISIONS},
     }
@@ -328,10 +538,16 @@ def _generate() -> tuple[list[TDAccount], dict]:
         # An authorised reconnection whose ledger entry lagged. Common enough
         # that a screening run which ignores it accuses paying consumers.
         a.payment_near_restart = consumption > 0 and rng.random() < 0.17
+        # Silent restoration: the meter reads nothing but the premises is lit.
+        hooked = ""
+        if consumption == 0 and executed and rng2.random() < (0.16 if occupied else 0.03):
+            hooked = "neighbour" if rng2.random() < 0.35 else "line"
+        _silent(rng2, a, i, hooked)
         a.recoverable_amount = _recoverable(a)
         a.recovery_probability, a.factors = _probability(a)
         (a.restoration_risk, a.restoration_factors,
          a.restoration_blocked_by) = _restoration_risk(a)
+        a.restoration_kind = _kind(a)
         built.append(a)
 
     # The distribution has to exist before anything can be a percentile of it.
@@ -371,6 +587,19 @@ def _generate() -> tuple[list[TDAccount], dict]:
                 r["blocked_estimated"] += 1
             if a.payment_near_restart:
                 r["payment_near_restart"] += 1
+        q = agg["silent"]
+        q["dt_metered_accounts"] += int(a.dt_metered)
+        q["dt_rise_explained"] += int(bool(a.dt_loss_explanation))
+        q["neighbour_jump_explained"] += int(any(n.get("explanation") for n in a.neighbour_jumps))
+        if a.consumption_after_td_kwh <= 0 and a.restoration_kind:
+            q["zero_reads_with_signal"] += 1
+            q["by_kind"][a.restoration_kind] += 1
+            if a.restoration_risk >= 70:
+                q["risk_70_plus"] += 1
+            if a.restoration_blocked_by:
+                q["blocked_execution"] += 1
+            elif a.restoration_risk == 55 and a.restoration_kind == "dt_loss":
+                q["capped_transformer_only"] += 1
         d = agg["by_division"][a.division]
         d["accounts"] += 1
         d["recoverable"] += a.recoverable_amount
@@ -386,7 +615,7 @@ def _generate() -> tuple[list[TDAccount], dict]:
 
 
 def _load() -> tuple[list[TDAccount], dict]:
-    key = f"{SEED}-{POPULATION}-{MATERIALISE}-v3-restoration-odisha"
+    key = f"{SEED}-{POPULATION}-{MATERIALISE}-v4-silent-restoration-odisha"
     cache = Path(__file__).resolve().parent / "_td_cache.json"
     if cache.exists():
         try:

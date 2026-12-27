@@ -860,7 +860,8 @@ def export_list(segment: str | None = None, min_chronic_risk: float = 0,
                 continue
             if dc_eligible_only and not a.dc_eligible:
                 continue
-            record = {c: getattr(a, c) for c in columns}
+            sig = td.silent_signals(a)
+            record = {c: (sig[c] if c in sig else getattr(a, c)) for c in columns}
             writer.writerow(record)
             rows += 1
             total_due += a.outstanding
@@ -1979,6 +1980,7 @@ def restoration_screening() -> dict:
     enforcement teams to thousands of people who did nothing.
     """
     r = td.TOTALS["restoration"]
+    q = td.TOTALS.get("silent") or {}
     clean = r["with_consumption"] - r["blocked_estimated"] - r["blocked_execution"]
     return {
         "td_book": td.TOTALS["accounts"],
@@ -2011,30 +2013,71 @@ def restoration_screening() -> dict:
             "are estimated — capped rather than zeroed, because the case is "
             "still worth resolving, just not by sending an enforcement team."
         ),
+        "silent_restoration": {
+            "what_it_is": (
+                "The disconnected meter reads zero, as it should, but the premises "
+                "is drawing power: hooked straight to the line, so the "
+                "transformer's loss rises by about what the premises used to "
+                "take; or fed from a neighbour, whose meter jumps by about that "
+                "much. A screen on meter consumption alone never sees these."),
+            "zero_reads_with_a_signal": q.get("zero_reads_with_signal", 0),
+            "by_signal": q.get("by_kind", {}),
+            "inspection_worthy_risk_70_plus": q.get("risk_70_plus", 0),
+            "transformer_only_capped_at_55": q.get("capped_transformer_only", 0),
+            "accounts_whose_transformer_is_metered": q.get("dt_metered_accounts", 0),
+            "excluded_as_explained": {
+                "transformer_loss_rise_documented": q.get("dt_rise_explained", 0),
+                "neighbour_jump_documented": q.get("neighbour_jump_explained", 0),
+            },
+            "why": {
+                "transformer_only": (
+                    "A rise in the transformer's loss says someone on that "
+                    "transformer draws power unmetered — not that it is this "
+                    "premises. Capped at 55 unless the premises is seen occupied "
+                    "or a neighbour's jump points at it: survey first."),
+                "documented_explanations": (
+                    "A loss rise from a summer overload, a late line repair or a "
+                    "replaced transformer meter, and a neighbour's jump from new "
+                    "occupants, a sanctioned load enhancement or a registered "
+                    "business, are not evidence and are taken off before scoring."),
+                "noise": (
+                    f"A transformer's loss wanders by up to {td.DT_NOISE_KWH} kWh a "
+                    "month on its own; a rise inside that counts as nothing. So "
+                    "small premises hooked to the line are honestly undetectable "
+                    "at the transformer."),
+                "unmetered_transformers": (
+                    "Most transformers have no meter of their own; there only the "
+                    "neighbour signal is available."),
+            },
+        },
     }
 
 
 @app.get("/restoration/cases", operation_id="listRestorationCases",
          summary="Suspected illegal restorations, ranked by risk")
 def restoration_cases(min_risk: int = 70, division: str | None = None,
-                      include_blocked: bool = False, limit: int = 20) -> dict:
+                      include_blocked: bool = False, limit: int = 20,
+                      kind: str | None = None) -> dict:
     """The ranked case list, with the four figures each case rests on."""
     rows = [
         a for a in td.RANKED
-        if a.consumption_after_td_kwh > 0
+        if a.restoration_kind
         and a.restoration_risk >= min_risk
         and (include_blocked or not a.restoration_blocked_by)
         and (division is None or a.division == division)
+        and (kind is None or a.restoration_kind == kind)
     ]
     rows.sort(key=lambda a: a.restoration_risk, reverse=True)
     shown = rows[: max(1, min(limit, 100))]
     return {
         "matched": len(rows),
         "filters_applied": {"min_risk": min_risk, "division": division or "all",
-                            "include_blocked": include_blocked},
+                            "include_blocked": include_blocked, "kind": kind or "all"},
         "cases": [
             {"consumer_no": a.consumer_no, "division": a.division,
              "restoration_risk": a.restoration_risk,
+             "kind": a.restoration_kind,
+             "silent_signals": _silent_brief(a),
              "disconnected_on_day": a.td_days,
              "expected_consumption": 0,
              "actual_consumption_kwh": a.consumption_after_td_kwh,
@@ -2051,6 +2094,23 @@ def restoration_cases(min_risk: int = 70, division: str | None = None,
     }
 
 
+def _silent_brief(a) -> dict | None:
+    """The transformer and neighbour figures, for a case that rests on them."""
+    s = td.silent_signals(a)
+    if not (s["dt_unmetered_share"] or s["neighbour_share"] or s["dt_loss_explanation"]
+            or a.neighbour_jumps):
+        return None
+    return {
+        "dt_id": a.dt_id, "dt_metered": a.dt_metered,
+        "dt_loss_rise_kwh": s["dt_loss_rise_kwh"],
+        "dt_unmetered_estimate_kwh": s["dt_unmetered_estimate_kwh"],
+        "dt_unmetered_share_of_old_use": s["dt_unmetered_share"],
+        "dt_loss_explanation": s["dt_loss_explanation"],
+        "neighbour_jump_unexplained_kwh": s["neighbour_jump_unexplained_kwh"],
+        "neighbour_share_of_old_use": s["neighbour_share"],
+    }
+
+
 @app.get("/restoration/cases/{consumer_no}", operation_id="getRestorationCase",
          summary="One suspected restoration: the four figures and the factors")
 def restoration_case(consumer_no: str) -> dict:
@@ -2063,9 +2123,12 @@ def restoration_case(consumer_no: str) -> dict:
     if a is None:
         raise HTTPException(404, f"No TD account {consumer_no}.")
     gap = a.consumption_after_td_kwh
+    s = td.silent_signals(a)
+    before, after = td.dt_loss(a) if a.dt_metered else (None, None)
     return {
         "consumer_no": a.consumer_no, "division": a.division,
         "restoration_risk": a.restoration_risk,
+        "kind": a.restoration_kind or None,
         "the_four_figures": {
             "disconnected_days_ago": a.td_days,
             "expected_consumption_kwh": 0,
@@ -2088,6 +2151,36 @@ def restoration_case(consumer_no: str) -> dict:
             "meter_status": a.meter_status,
             "survey_finding": a.survey_finding,
         },
+        "what_the_meter_cannot_show": {
+            "pre_td_monthly_avg_kwh": a.pre_td_monthly_avg,
+            "transformer": {
+                "dt_id": a.dt_id, "metered": a.dt_metered,
+                "input_kwh_before_after": ([a.dt_input_before_kwh, a.dt_input_after_kwh]
+                                           if a.dt_metered else None),
+                "billed_kwh_before_after": ([a.dt_billed_before_kwh, a.dt_billed_after_kwh]
+                                            if a.dt_metered else None),
+                "loss_kwh_before_after": [before, after] if a.dt_metered else None,
+                "loss_rise_kwh": s["dt_loss_rise_kwh"],
+                "documented_explanation": s["dt_loss_explanation"],
+                "explained_kwh": s["dt_loss_explained_kwh"],
+                "unmetered_estimate_kwh": s["dt_unmetered_estimate_kwh"],
+                "unmetered_share_of_old_use": s["dt_unmetered_share"],
+                "reading": (
+                    "No meter on this transformer: only the neighbours can be checked."
+                    if not a.dt_metered else
+                    "The loss rose by about what the premises used to take, with "
+                    "nothing documented to explain it: something on this transformer "
+                    "draws that much unmetered. It names the transformer, not the house."
+                    if s["dt_unmetered_share"] >= 0.4 else
+                    "The loss did not rise beyond what is documented or normal wander."),
+            },
+            "neighbours": {
+                "checked": a.neighbours_checked,
+                "jumps": a.neighbour_jumps,
+                "unexplained_jump_kwh": s["neighbour_jump_unexplained_kwh"],
+                "share_of_old_use": s["neighbour_share"],
+            },
+        },
         "risk_factors": a.restoration_factors,
         "blocked_by": a.restoration_blocked_by,
     }
@@ -2096,7 +2189,7 @@ def restoration_case(consumer_no: str) -> dict:
 @app.get("/restoration/tasks", operation_id="buildRestorationTasks",
          summary="Generate inspection tasks for the confirmed restoration cases")
 def restoration_tasks(limit: int = 50, division: str | None = None,
-                      min_risk: int = 70) -> dict:
+                      min_risk: int = 70, kind: str | None = None) -> dict:
     """The inspection tasks this screening would raise.
 
     Returns the task specifications rather than creating them. Every tool in
@@ -2110,10 +2203,11 @@ def restoration_tasks(limit: int = 50, division: str | None = None,
     """
     rows = [
         a for a in td.RANKED
-        if a.consumption_after_td_kwh > 0
+        if a.restoration_kind
         and a.restoration_risk >= min_risk
         and not a.restoration_blocked_by
         and (division is None or a.division == division)
+        and (kind is None or a.restoration_kind == kind)
     ]
     rows.sort(key=lambda a: a.restoration_risk, reverse=True)
     shown = rows[: max(1, min(limit, 100))]
@@ -2127,15 +2221,38 @@ def restoration_tasks(limit: int = 50, division: str | None = None,
                         "the service position at the pole"]
         elif a.meter_status == "missing":
             look_for.insert(0, "whether any meter is present at all")
+        s = td.silent_signals(a)
+        basis = (f"{a.consumption_after_td_kwh} kWh recorded on actual "
+                 f"reads after a confirmed disconnection {a.td_days} days "
+                 f"ago; expected 0")
+        if a.restoration_kind in ("dt_loss", "dt_and_neighbour"):
+            look_for = [("a direct connection from the pole or the LT line to the "
+                         "premises, bypassing the meter (hooking)"),
+                        "whether the premises is lit and in use"]
+            basis = (f"Meter reads 0 after a confirmed disconnection {a.td_days} days "
+                     f"ago, but transformer {a.dt_id}'s loss rose by "
+                     f"{s['dt_unmetered_estimate_kwh']} kWh a month — about "
+                     f"{s['dt_unmetered_share']:.0%} of the "
+                     f"{a.pre_td_monthly_avg} kWh the premises used to take — "
+                     "with nothing documented to explain it")
+        if a.restoration_kind in ("neighbour_supply", "dt_and_neighbour"):
+            look_for.append("a cable from a neighbouring premises into this one; the "
+                            "neighbour's meter and its load")
+            nb = (f"a neighbour's consumption jumped by "
+                  f"{s['neighbour_jump_unexplained_kwh']} kWh a month after the "
+                  f"disconnection, unexplained")
+            basis = (basis + "; " + nb) if a.restoration_kind == "dt_and_neighbour" else (
+                f"Meter reads 0 after a confirmed disconnection {a.td_days} days ago, "
+                f"but {nb} — about {s['neighbour_share']:.0%} of the "
+                f"{a.pre_td_monthly_avg} kWh the premises used to take")
         tasks.append({
             "task_type": "RESTORATION_INSPECTION",
             "consumer_no": a.consumer_no,
             "division": a.division, "subdivision": a.subdivision,
             "priority": "urgent" if a.restoration_risk >= 85 else "routine",
             "restoration_risk": a.restoration_risk,
-            "basis": (f"{a.consumption_after_td_kwh} kWh recorded on actual "
-                      f"reads after a confirmed disconnection {a.td_days} days "
-                      f"ago; expected 0"),
+            "kind": a.restoration_kind,
+            "basis": basis,
             "look_for": look_for,
             "note": ("Confirm before assessing. This is a case to inspect, "
                      "not a finding that supply was restored unlawfully."),
@@ -2143,7 +2260,8 @@ def restoration_tasks(limit: int = 50, division: str | None = None,
     return {
         "tasks_generated": len(tasks),
         "matched": len(rows),
-        "filters_applied": {"min_risk": min_risk, "division": division or "all"},
+        "filters_applied": {"min_risk": min_risk, "division": division or "all",
+                            "kind": kind or "all"},
         "tasks": tasks,
         "note": ("Task specifications only — nothing was written to any system "
                  "of record. Every tool here is read-only."),
@@ -2159,7 +2277,8 @@ def restoration_export(min_risk: int = 70, include_blocked: bool = False) -> dic
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     name = f"restoration-cases-{stamp}.csv"
     path = exports / name
-    # Nine columns. The four figures a case rests on stay — disconnection age,
+    # The restoration_kind, dt_id and the two silent figures say what a case
+    # with a zero meter rests on. The four figures a case rests on stay — disconnection age,
     # the consumption after it, and what it was before — because those are the
     # case. consumption_basis and restoration_blocked_by stay because a row
     # built on estimated reads is not a case at all, and an officer needs to
@@ -2174,14 +2293,15 @@ def restoration_export(min_risk: int = 70, include_blocked: bool = False) -> dic
                "td_days", "consumption_after_td_kwh", "pre_td_monthly_avg",
                "consumption_basis", "executed_and_acknowledged",
                "meter_status", "survey_finding", "payment_near_restart",
-               "restoration_blocked_by"]
+               "restoration_blocked_by", "restoration_kind", "dt_id",
+               "dt_unmetered_estimate_kwh", "neighbour_jump_unexplained_kwh"]
     rows = 0
     preview: list[dict] = []
     with path.open("w", newline="") as fh:
         writer = csv.DictWriter(fh, fieldnames=columns)
         writer.writeheader()
         for a in td.stream_book():
-            if a.consumption_after_td_kwh <= 0:
+            if not a.restoration_kind:
                 continue
             if a.restoration_risk < min_risk:
                 continue
