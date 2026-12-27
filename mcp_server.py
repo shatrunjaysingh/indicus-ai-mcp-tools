@@ -49,6 +49,7 @@ from services import (
     sample_crm_api,
     sample_hiring_api,
     sample_insurer_api,
+    sample_kalinga_api,
     sample_lender_api,
     sample_power_api,
     sample_service_api,
@@ -72,6 +73,8 @@ SERVICES: dict[str, FastAPI] = {
     # chat bot reaches through data connectors, as it would a real client's.
     "shop": sample_shop_api.app,
     "power": sample_power_api.app,
+    # An Odisha utility on the consumer master's consumers (sample_kalinga_api.py).
+    "kalinga": sample_kalinga_api.app,
     "service": sample_service_api.app,
     "miso": sample_shop_api.miso_app,
     # The agent catalog's sample businesses (docs/SAMPLE-CATALOG-SYSTEMS.md):
