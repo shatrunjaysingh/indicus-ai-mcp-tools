@@ -992,12 +992,14 @@ def _call_campaign_file(segment, min_chronic_risk, min_outstanding, min_probabil
 
         sample_kalinga_api.adopt([
             {"consumer_no": a.consumer_no, "name": r["Name"], "mobile": r["Phone"], "amount": a.outstanding,
-             "due_date": datetime.strptime(r["Due Date"], "%d %B %Y").date().isoformat(),
+             "due_date": datetime.strptime(r["Due Date"], "%d %B %Y").replace(tzinfo=UTC).date().isoformat(),
              "division": a.division, "category": a.category, "language": "or-IN"}
             for r, a in zip(rows, chosen)
         ])
-    except Exception:  # noqa: BLE001 — the file is the deliverable; this is a convenience
-        pass
+    except Exception:  # the file is the deliverable; this is a convenience
+        import logging
+
+        logging.getLogger(__name__).warning("call file: accounts not adopted into the sample billing system", exc_info=True)
     return {
         "rows": len(rows),
         "matched_accounts": matched,
