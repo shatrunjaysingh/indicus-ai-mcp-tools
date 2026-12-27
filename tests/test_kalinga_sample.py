@@ -79,3 +79,12 @@ def test_ebill_promise_and_complaint():
     assert p["amount"] > 0
     c = client.post("/complaints", json={"consumer_number": cn, "category": "Bill problem"}).json()
     assert c["complaint"]["ticket"].startswith("KP-C-")
+
+
+def test_a_link_asked_for_by_another_container_uses_the_public_address(monkeypatch):
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://example.test")
+    client.put("/test-phones", json={"phones": MINE[:1], "kind": "overdue"})
+    row = client.get("/bills/due", headers={"host": "mcp-tools:8304"}).json()["bills"][0]
+    assert row["payment_link"] == f"https://example.test/kalinga/pay/{row['consumer_number']}"
+    own = client.get("/bills/due", headers={"host": "localhost:8304"}).json()["bills"][0]
+    assert own["payment_link"].startswith("https://localhost:8304/")

@@ -213,8 +213,19 @@ async def remember_origin(request: Request) -> None:
     link it hands out (a payment page) points back at itself. Async so it runs
     in the request's own context, which the sync handler's thread inherits."""
     host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+    if _internal(host):
+        # Reached by another container (http://mcp-tools:8304): that name means
+        # nothing on a customer's phone, so links use the public address.
+        return
     root = request.scope.get("root_path", "")
     _ORIGIN.set(f"{host}{root}")
+
+
+def _internal(host: str) -> bool:
+    """A container's name on the private network ("mcp-tools:8304"): no dot,
+    and not this machine. Localhost stays, so a local run links to itself."""
+    name = host.rsplit(":", 1)[0].strip("[]").lower()
+    return bool(name) and "." not in name and ":" not in name and name != "localhost"
 
 
 def public_url(slug: str, path: str) -> str:
