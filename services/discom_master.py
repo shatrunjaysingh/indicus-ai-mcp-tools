@@ -12,10 +12,18 @@ Addresses are written the way they are on real bills: "At-…, Po-…, Ps-…,
 Dist-…" in villages, plot and quarter numbers and landmarks in towns,
 spellings that vary (Sahid/Saheed Nagar, BBSR, Brahmapur, Khurda).
 
+Each locality is fed by two DTs about a kilometre apart (TRANSFORMERS, with
+their positions as the utility's GIS holds them), and the meter readers'
+handhelds recorded GPS at most meters (~60%), within a couple of hundred
+metres of the DT that feeds them.
+
 Some records are wrong on purpose, as some always are:
   wrong_pincode   the pincode of another district
   moved           an address in another town, still on this locality's DT
+                  (the reader's GPS, where there is one, is in that town)
   vague           "same as above", a landmark alone, no pincode
+  wrong_dt        indexed to one DT, but the reader's GPS is beside the other
+                  one: the consumer index is wrong
 `planted` says which, so a demo can show they were caught.
 
 Deterministic: the same seed gives the same consumers every time.
@@ -59,22 +67,22 @@ LOCALITIES: tuple[Locality, ...] = (
     L("Bhubaneswar", "Nayapalli", ("Nayapalli", "Nayapali", "Naya Palli"), "Bhubaneswar", BBSR, "Khordha", KHD, "751012", "NP", lat=20.2832, lng=85.8187),
     L("Bhubaneswar", "Old Town", ("Old Town", "Oldtown", "Puruna Sahar"), "Bhubaneswar", BBSR, "Khordha", KHD, "751002", "OT", lat=20.2383, lng=85.8317),
     L("Bhubaneswar", "Patia", ("Patia", "Patiya"), "Bhubaneswar", BBSR, "Khordha", KHD, "751024", "PT", lat=20.3605, lng=85.8248),
-    L("Bhubaneswar", "Chandrasekharpur", ("Chandrasekharpur", "Chandrashekharpur", "CS Pur"), "Bhubaneswar", BBSR, "Khordha", KHD, "751016", "CS"),
-    L("Bhubaneswar", "Jaydev Vihar", ("Jaydev Vihar", "Jayadev Vihar", "Jaydev Bihar"), "Bhubaneswar", BBSR, "Khordha", KHD, "751013", "JV"),
-    L("Bhubaneswar", "Rasulgarh", ("Rasulgarh", "Rasulgad"), "Bhubaneswar", BBSR, "Khordha", KHD, "751010", "RG"),
+    L("Bhubaneswar", "Chandrasekharpur", ("Chandrasekharpur", "Chandrashekharpur", "CS Pur"), "Bhubaneswar", BBSR, "Khordha", KHD, "751016", "CS", lat=20.3260, lng=85.8180),
+    L("Bhubaneswar", "Jaydev Vihar", ("Jaydev Vihar", "Jayadev Vihar", "Jaydev Bihar"), "Bhubaneswar", BBSR, "Khordha", KHD, "751013", "JV", lat=20.2970, lng=85.8180),
+    L("Bhubaneswar", "Rasulgarh", ("Rasulgarh", "Rasulgad"), "Bhubaneswar", BBSR, "Khordha", KHD, "751010", "RG", lat=20.2930, lng=85.8620),
     L("Cuttack", "Badambadi", ("Badambadi", "Badam Badi", "Badambari"), "Cuttack", CTC, "Cuttack", CTC, "753012", "BB", lat=20.4584, lng=85.8768),
     L("Cuttack", "Tulsipur", ("Tulsipur", "Tulasipur"), "Cuttack", CTC, "Cuttack", CTC, "753008", "TP", lat=20.4867, lng=85.8616),
-    L("Cuttack", "Buxi Bazar", ("Buxi Bazar", "Bakshi Bazar", "Buxibazar"), "Cuttack", CTC, "Cuttack", CTC, "753001", "BX"),
+    L("Cuttack", "Buxi Bazar", ("Buxi Bazar", "Bakshi Bazar", "Buxibazar"), "Cuttack", CTC, "Cuttack", CTC, "753001", "BX", lat=20.4700, lng=85.8790),
     L("Khordha Rural", "Jatni", ("Jatni", "Jatani"), "Jatni", ("Jatni", "Jatani"), "Khordha", KHD, "752050", "JT", rural=True, lat=20.1593, lng=85.7101),
-    L("Khordha Rural", "Pipili", ("Pipili", "Pipli"), "Pipili", ("Pipili", "Pipli"), "Puri", ("Puri",), "752104", "PP", rural=True),
-    L("Khordha Rural", "Balugaon", ("Balugaon", "Balugan"), "Balugaon", ("Balugaon",), "Khordha", KHD, "752030", "BG", rural=True),
+    L("Khordha Rural", "Pipili", ("Pipili", "Pipli"), "Pipili", ("Pipili", "Pipli"), "Puri", ("Puri",), "752104", "PP", rural=True, lat=20.1150, lng=85.8310),
+    L("Khordha Rural", "Balugaon", ("Balugaon", "Balugan"), "Balugaon", ("Balugaon",), "Khordha", KHD, "752030", "BG", rural=True, lat=19.7370, lng=85.2120),
     L("Berhampur", "Gandhi Nagar", ("Gandhi Nagar", "Gandhinagar", "Gandhi Ngr"), "Berhampur", BAM, "Ganjam", GJM, "760001", "GN", lat=19.3080, lng=84.7887),
     L("Berhampur", "Big Bazar", ("Big Bazar", "Bada Bazar", "Bada Bazaar"), "Berhampur", BAM, "Ganjam", GJM, "760002", "BZ", lat=19.3160, lng=84.7783),
-    L("Berhampur", "Gosaninuagaon", ("Gosaninuagaon", "Gosani Nuagaon", "Gosaninuagam"), "Berhampur", BAM, "Ganjam", GJM, "760003", "GO"),
+    L("Berhampur", "Gosaninuagaon", ("Gosaninuagaon", "Gosani Nuagaon", "Gosaninuagam"), "Berhampur", BAM, "Ganjam", GJM, "760003", "GO", lat=19.3240, lng=84.8010),
     L("Ganjam Rural", "Hinjilicut", ("Hinjilicut", "Hinjili", "Hinjilikatu"), "Hinjilicut", ("Hinjilicut", "Hinjili"), "Ganjam", GJM, "761102", "HJ", rural=True, lat=19.4857, lng=84.7443),
     L("Ganjam Rural", "Gopalpur", ("Gopalpur", "Gopalpur-on-Sea"), "Gopalpur", ("Gopalpur",), "Ganjam", GJM, "761002", "GP", rural=True, lat=19.2599, lng=84.9052),
-    L("Ganjam Rural", "Chhatrapur", ("Chhatrapur", "Chatrapur"), "Chhatrapur", ("Chhatrapur", "Chatrapur"), "Ganjam", GJM, "761020", "CP", rural=True),
-    L("Ganjam Rural", "Aska", ("Aska", "Asika"), "Aska", ("Aska", "Asika"), "Ganjam", GJM, "761110", "AS", rural=True),
+    L("Ganjam Rural", "Chhatrapur", ("Chhatrapur", "Chatrapur"), "Chhatrapur", ("Chhatrapur", "Chatrapur"), "Ganjam", GJM, "761020", "CP", rural=True, lat=19.3560, lng=84.9840),
+    L("Ganjam Rural", "Aska", ("Aska", "Asika"), "Aska", ("Aska", "Asika"), "Ganjam", GJM, "761110", "AS", rural=True, lat=19.6060, lng=84.6600),
 )
 
 DIVISIONS = tuple(dict.fromkeys(loc.division for loc in LOCALITIES))
@@ -121,8 +129,52 @@ class Consumer:
     #: The meter reader's GPS at the meter, when the handheld recorded it.
     reader_lat: float | None
     reader_lng: float | None
-    #: Wrong on purpose, for a demo: wrong_pincode | moved | vague | "".
+    #: Wrong on purpose, for a demo: wrong_pincode | moved | vague | wrong_dt | "".
     planted: str
+
+
+@dataclass(frozen=True)
+class Transformer:
+    dt: str
+    feeder: str
+    division: str
+    locality: str
+    lat: float
+    lng: float
+    capacity_kva: int
+
+
+#: Share of meters whose reading handheld recorded GPS.
+GPS_SHARE = 0.6
+#: Share of consumers indexed to the wrong one of their locality's two DTs.
+WRONG_DT_SHARE = 0.05
+#: Where a locality's two DTs sit from its middle (degrees): about 1.2 km apart.
+DT_OFFSETS = ((0.0040, -0.0030), (-0.0035, 0.0035))
+#: How far a meter is from the DT feeding it, at most (degrees, ~200 m).
+SPREAD = 0.0018
+
+
+def _transformers() -> tuple[Transformer, ...]:
+    out = []
+    for li, loc in enumerate(LOCALITIES):
+        for k, (dlat, dlng) in enumerate(DT_OFFSETS, start=1):
+            out.append(Transformer(
+                dt=f"DT-{loc.code}-{k:02d}", feeder=f"F-{li + 11:02d}-{loc.code}", division=loc.division,
+                locality=loc.name, lat=round(loc.lat + dlat, 6), lng=round(loc.lng + dlng, 6),
+                capacity_kva=(100, 160, 250)[(li + k) % 3] if not loc.rural else (25, 63, 100)[(li + k) % 3],
+            ))
+    return tuple(out)
+
+
+TRANSFORMERS: tuple[Transformer, ...] = _transformers()
+#: Localities that had a centre before the rest were mapped; the draws they
+#: made are kept so no consumer's number or address changed when the rest were.
+_FIRST_MAPPED = {"SN", "NP", "OT", "PT", "BB", "TP", "JT", "GN", "BZ", "HJ", "GP"}
+_DT_AT = {t.dt: t for t in TRANSFORMERS}
+
+
+def _near(g: random.Random, lat: float, lng: float) -> tuple[float, float]:
+    return round(lat + g.uniform(-SPREAD, SPREAD), 6), round(lng + g.uniform(-SPREAD, SPREAD), 6)
 
 
 def _address(rnd: random.Random, loc: Locality) -> str:
@@ -155,13 +207,26 @@ def _build() -> tuple[Consumer, ...]:
             elif roll < 0.10:
                 address, planted = rnd.choice(VAGUE), "vague"
                 pincode = "" if rnd.random() < 0.5 else pincode
+            # The original draws stay, so every consumer keeps their number and
+            # address; where the reader's GPS falls comes from its own stream.
+            if loc.code in _FIRST_MAPPED and not planted and rnd.random() < 0.15:
+                rnd.uniform(-0.003, 0.003), rnd.uniform(-0.003, 0.003)
+            dt = dts[k % 2]
+            g = random.Random(f"{SEED}-{number}")
+            if not planted and g.random() < WRONG_DT_SHARE:
+                planted = "wrong_dt"
             lat = lng = None
-            if loc.lat is not None and not planted and rnd.random() < 0.15:
-                lat = round(loc.lat + rnd.uniform(-0.003, 0.003), 6)
-                lng = round(loc.lng + rnd.uniform(-0.003, 0.003), 6)
+            if g.random() < GPS_SHARE:
+                if planted == "wrong_dt":
+                    at = _DT_AT[dts[(k + 1) % 2]]
+                elif planted == "moved":
+                    at = next(o for o in LOCALITIES if o.pincode == pincode)
+                else:
+                    at = _DT_AT[dt]
+                lat, lng = _near(g, at.lat, at.lng)
             out.append(Consumer(
                 consumer_no=number, name=name, address=address, pincode=pincode, division=loc.division,
-                subdivision=loc.name, feeder=feeder, dt=dts[k % 2],
+                subdivision=loc.name, feeder=feeder, dt=dt,
                 category=rnd.choice(("Domestic", "Domestic", "Domestic", "Domestic", "Commercial")),
                 reader_lat=lat, reader_lng=lng, planted=planted,
             ))
@@ -169,6 +234,11 @@ def _build() -> tuple[Consumer, ...]:
 
 
 CONSUMERS: tuple[Consumer, ...] = _build()
+
+
+def transformers(division: str | None = None) -> dict:
+    rows = [t for t in TRANSFORMERS if division is None or t.division.lower() == division.lower()]
+    return {"total": len(rows), "divisions": list(DIVISIONS), "transformers": [asdict(t) for t in rows]}
 
 
 def page(division: str | None, offset: int, limit: int) -> dict:
