@@ -54,7 +54,8 @@ def test_outages_reach_only_the_feeder_and_say_times_a_call_can_speak():
     client.put("/test-phones", json={"phones": MINE[:2], "kind": "fault"})
     rows = client.get("/outages/consumers", params={"kind": "fault"}).json()["consumers"]
     assert len(rows) == 2 and all(r["kind"] == "fault" for r in rows)
-    assert rows[0]["expected_restore"].endswith("today") or "tomorrow" in rows[0]["expected_restore"]
+    assert rows[0]["restore_said"].endswith("today") or "tomorrow" in rows[0]["restore_said"]
+    assert rows[0]["expected_restore"][:4].isdigit() and "T" in rows[0]["expected_restore"]
     cn = rows[0]["consumer_number"]
     out = client.get(f"/accounts/{cn}/outage").json()
     assert out["status"] == "No supply" and out["cause"]

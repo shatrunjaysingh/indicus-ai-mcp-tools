@@ -297,8 +297,9 @@ def outage_consumers(kind: str | None = Query(default=None, pattern="^(fault|pla
                 continue
             rows.append({"consumer_number": cn, "consumer_name": c.name, "mobile": p["mobile"],
                          "language": p.get("language") or LANGUAGE, "area": o["area"], "feeder": o["feeder"],
-                         "kind": o["kind"], "cause": o["reason"], "started_at": _speak_time(o["started_at"]),
-                         "expected_restore": _speak_time(o["expected_restore"]), "outage_id": o["outage_id"]})
+                         "kind": o["kind"], "cause": o["reason"], "started_at": o["started_at"][:16],
+                         "expected_restore": o["expected_restore"][:16], "restore_said": _speak_time(o["expected_restore"]),
+                         "outage_id": o["outage_id"]})
     return {"count": len(rows), "consumers": rows}
 
 
