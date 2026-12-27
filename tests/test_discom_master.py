@@ -31,11 +31,39 @@ def test_the_master_is_odisha_paged_and_the_same_every_time():
 
 def test_some_records_are_wrong_on_purpose_and_some_have_gps():
     planted = {c.planted for c in master.CONSUMERS}
-    assert {"wrong_pincode", "moved", "vague"} <= planted
+    assert {"wrong_pincode", "moved", "vague", "wrong_dt"} <= planted
     with_gps = [c for c in master.CONSUMERS if c.reader_lat is not None]
-    assert with_gps and all(not c.planted for c in with_gps)
+    assert 0.45 < len(with_gps) / len(master.CONSUMERS) < 0.75  # most handhelds record GPS
     # Village addresses read the way bills write them.
     assert any(c.address.startswith("At-") and "Dist-" in c.address for c in master.CONSUMERS)
+
+
+def _m(lat1, lng1, lat2, lng2):
+    import math
+
+    return math.hypot((lat1 - lat2) * 111_000, (lng1 - lng2) * 111_000 * math.cos(math.radians(lat1)))
+
+
+def test_every_dt_is_on_the_map_and_readers_gps_sits_by_the_right_one():
+    """Two DTs per locality, about a kilometre apart, with GIS positions. A
+    correctly indexed meter is within a few hundred metres of its DT; a
+    wrong_dt consumer's meter sits by the other DT."""
+    r = client.get("/master/transformers").json()
+    assert r["total"] == 2 * len(master.LOCALITIES)
+    dts = {t["dt"]: t for t in r["transformers"]}
+    assert {c.dt for c in master.CONSUMERS} <= set(dts)
+    assert all(t["lat"] and t["lng"] and t["capacity_kva"] and t["feeder"] for t in dts.values())
+    assert client.get("/master/transformers", params={"division": "Cuttack"}).json()["total"] == 6
+    for c in master.CONSUMERS:
+        if c.reader_lat is None:
+            continue
+        own = dts[c.dt]
+        far = _m(c.reader_lat, c.reader_lng, own["lat"], own["lng"])
+        if c.planted in ("", "wrong_pincode", "vague"):
+            assert far < 400, c
+        elif c.planted == "wrong_dt":
+            assert far > 800, c
+            assert min(_m(c.reader_lat, c.reader_lng, t["lat"], t["lng"]) for t in dts.values()) < 400
 
 
 def test_a_call_campaign_file_rings_only_the_test_numbers():

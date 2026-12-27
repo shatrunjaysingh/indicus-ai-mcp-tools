@@ -69,9 +69,19 @@ def list_consumer_master(division: str | None = None, offset: int = 0, limit: in
     distribution transformer that supply the premises, and the reader's GPS at
     the meter where the handheld recorded one. Odisha divisions: Bhubaneswar,
     Cuttack, Khordha Rural, Berhampur, Ganjam Rural. `planted` marks records
-    that are wrong on purpose (wrong_pincode, moved, vague) so a demo can show
+    that are wrong on purpose (wrong_pincode, moved, vague, wrong_dt) so a demo can show
     they were caught."""
     return master.page(division, offset, limit)
+
+
+@app.get("/master/transformers", operation_id="listTransformers",
+         summary="Distribution transformers with their GIS position, feeder and capacity")
+def list_transformers(division: str | None = None) -> dict:
+    """Every distribution transformer (DT) the consumer master refers to, where
+    the GIS has it (lat, lng), the feeder it hangs off and its capacity. Put
+    beside the readers' GPS in the consumer master, it shows consumers indexed
+    to a DT far from their meter."""
+    return master.transformers(division)
 
 
 @app.get("/consumers/{consumer_no}", operation_id="getConsumer",
