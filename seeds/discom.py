@@ -613,7 +613,8 @@ TOOLS = [
          "thirty seconds. With call_campaign=true it writes instead a file the "
          "Call Dashboard takes as it is (Phone, Name, Consumer No, Amount, Due "
          "Date, Language) for a press-a-key reminder: one row per test number, "
-         "on the top matching accounts, never a real customer's number.",
+         "on the top matching household accounts (category, to call another), "
+         "never a real customer's number.",
          "/portfolio/export", None,
          {"segment": "e.g. recent_deterioration",
           "min_chronic_risk": "0-1",
@@ -622,6 +623,9 @@ TOOLS = [
           "division": "e.g. Bhubaneswar",
           "dc_eligible_only": "true | false",
           "call_campaign": "true for a file to call (needs test_phones)",
+          "category": "LT-1 Domestic | LT-2 Commercial | HT Industrial | "
+                      "LT-5 Agricultural | any; a call file defaults to "
+                      "LT-1 Domestic, a plain export to all",
           "test_phones": "the person's own test numbers, comma-separated, at most 10"}),
     _get("listEarlyWarning",
          "Accounts most likely to become chronic defaulters, ranked on chronic "

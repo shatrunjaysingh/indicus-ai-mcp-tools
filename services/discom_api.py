@@ -804,13 +804,18 @@ def export_list(segment: str | None = None, min_chronic_risk: float = 0,
                 division: str | None = None,
                 dc_eligible_only: bool = False,
                 call_campaign: bool = False,
-                test_phones: str | None = None) -> dict:
+                test_phones: str | None = None,
+                category: str | None = None) -> dict:
     """Export the full matching list to CSV, and return where it is.
 
     **call_campaign=true** writes a file the platform's Call Dashboard takes as
     it is, for a press-a-key reminder that says each customer's own name,
     amount and due date: columns Phone, Name, Consumer No, Amount, Due Date,
-    Language. This is demo data, so it is never given customers' numbers:
+    Language. Its accounts are households (LT-1 Domestic) unless `category`
+    names another, or `any`: the call speaks a person's name and a bill a
+    household would recognise, and ranked on expected recovery alone the top
+    of the book is industrial arrears of several lakh.
+    This is demo data, so it is never given customers' numbers:
     `test_phones` (required, comma-separated, at most 10) are the numbers that
     will ring, one row each, on the top matching accounts by expected
     recovery. Ask the person for their test numbers if they have not given them.
@@ -825,9 +830,13 @@ def export_list(segment: str | None = None, min_chronic_risk: float = 0,
     Scans the whole book rather than the materialised pools, so an export is
     complete rather than the top slice of a ranking.
     """
+    if category and category != "any" and category not in portfolio.CATEGORIES:
+        raise HTTPException(400, f"Unknown category {category}; one of {', '.join(portfolio.CATEGORIES)}, or any.")
     if call_campaign:
         return _call_campaign_file(segment, min_chronic_risk, min_outstanding, min_probability,
-                                   division, dc_eligible_only, test_phones)
+                                   division, dc_eligible_only, test_phones,
+                                   category or "LT-1 Domestic")
+    category = None if category == "any" else category
     exports = Path(__file__).resolve().parent / "_exports"
     exports.mkdir(exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
@@ -870,6 +879,8 @@ def export_list(segment: str | None = None, min_chronic_risk: float = 0,
                 continue
             if dc_eligible_only and not a.dc_eligible:
                 continue
+            if category and a.category != category:
+                continue
             record = {c: getattr(a, c) for c in columns}
             writer.writerow(record)
             rows += 1
@@ -891,6 +902,7 @@ def export_list(segment: str | None = None, min_chronic_risk: float = 0,
             "min_probability": min_probability,
             "division": division or "all",
             "dc_eligible_only": dc_eligible_only,
+            "category": category or "all",
         },
         "total_outstanding": round(total_due, 2),
         "total_expected_recovery": round(total_expected, 2),
@@ -947,7 +959,7 @@ def _rupees(amount: float) -> str:
 
 
 def _call_campaign_file(segment, min_chronic_risk, min_outstanding, min_probability,
-                        division, dc_eligible_only, test_phones) -> dict:
+                        division, dc_eligible_only, test_phones, category) -> dict:
     import heapq
 
     phones = _phones(test_phones)
@@ -963,6 +975,8 @@ def _call_campaign_file(segment, min_chronic_risk, min_outstanding, min_probabil
         if division and a.division != division:
             continue
         if dc_eligible_only and not a.dc_eligible:
+            continue
+        if category != "any" and a.category != category:
             continue
         matched += 1
         item = (a.expected_recovery, a.consumer_no, a)

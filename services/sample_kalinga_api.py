@@ -104,6 +104,7 @@ def adopt(rows: list[dict]) -> int:
     it up, take a promise or a complaint here: the same name, test phone,
     amount and due date the call speaks. Only test phones are ever given."""
     n = 0
+    given: dict[str, str] = {}
     for r in rows:
         cn = str(r.get("consumer_no") or "").strip()
         try:
@@ -116,7 +117,15 @@ def adopt(rows: list[dict]) -> int:
                              "due_date": r["due_date"], "division": r.get("division", ""),
                              "category": r.get("category", "")}
         DB["phones"][cn] = {"mobile": mobile, "language": r.get("language") or LANGUAGE}
+        given[mobile] = cn
         n += 1
+    # A test phone answers for the account its newest call file gave it, and
+    # only that one: a call about Dillip Reddy that looks the caller up by
+    # number must find Dillip Reddy, not whoever the phone rang for last week,
+    # and never ask a person on a reminder call which of their accounts it is.
+    for cn, p in list(DB["phones"].items()):
+        if p.get("mobile") in given and given[p["mobile"]] != cn:
+            del DB["phones"][cn]
     DB.save()
     return n
 
@@ -171,7 +180,8 @@ def _account(c) -> dict:
 @app.get("/accounts", dependencies=KEYED, operation_id="findAccounts", summary="A consumer's accounts by mobile")
 def find_accounts(phone: str = Query(description="The consumer's registered mobile")) -> dict:
     mobile = valid_mobile(phone)
-    rows = [_account(CONSUMERS[cn]) for cn, p in DB["phones"].items() if p.get("mobile") == mobile and cn in CONSUMERS]
+    rows = [_account(_consumer(cn)) for cn, p in DB["phones"].items()
+            if p.get("mobile") == mobile and (cn in CONSUMERS or cn in DB["adopted"])]
     return {"count": len(rows), "accounts": rows}
 
 
@@ -202,9 +212,9 @@ def payment_link(consumer_number: str) -> dict:
 def bills_due(within_days: int = Query(default=15, ge=0, le=60, description="Due within this many days (overdue bills are always included)")) -> dict:
     rows = []
     for cn, p in DB["phones"].items():
-        if cn not in CONSUMERS or not p.get("mobile"):
+        if (cn not in CONSUMERS and cn not in DB["adopted"]) or not p.get("mobile"):
             continue
-        c, b = CONSUMERS[cn], _view_bill(cn)
+        c, b = _consumer(cn), _view_bill(cn)
         days = (datetime.fromisoformat(b["due_date"]).date() - today()).days
         if b["status"] != "Unpaid" or days > within_days:
             continue
