@@ -8,6 +8,7 @@ nothing a customer owns is ever uploaded to IndicusAI.
                deliveries                              (sample_shop_api.py)
     /miso      Miso, a second store on the same API    (sample_shop_api.py)
     /power     Brightline Power, an electricity utility (sample_power_api.py)
+    /kalinga   Kalinga Power, an Odisha utility: arrears, outages, e-bill (sample_kalinga_api.py)
     /service   FixRight Service, appliance & battery service (sample_service_api.py)
     /lender    Sahyog Finance, loans, EMIs and KYC      (sample_lender_api.py)
     /insurer   Suraksha Insurance, policy renewals      (sample_insurer_api.py)
