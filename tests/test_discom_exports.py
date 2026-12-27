@@ -42,3 +42,16 @@ def test_the_restoration_cases_export_with_the_transformer_and_neighbour_figures
     out = r.json()
     assert out["rows"] > 0
     assert {"dt_unmetered_estimate_kwh", "neighbour_jump_unexplained_kwh"} <= set(out["columns"])
+
+
+def test_the_call_file_accounts_are_known_to_the_sample_billing_system():
+    import sample_kalinga_api as kp
+
+    r = client.get("/portfolio/export", params={
+        "segment": "recent_deterioration", "division": "Bhubaneswar", "call_campaign": "true",
+        "test_phones": "+918826889512",
+    })
+    row = r.json()["preview"][0]
+    assert row["Phone"] == "+918826889512"
+    adopted = kp.DB["adopted"][row["Consumer No"]]
+    assert adopted["name"] == row["Name"] and kp.DB["phones"][row["Consumer No"]]["mobile"] == "+918826889512"

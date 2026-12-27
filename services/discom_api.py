@@ -984,6 +984,22 @@ def _call_campaign_file(segment, min_chronic_risk, min_outstanding, min_probabil
         writer = csv.DictWriter(fh, fieldnames=columns)
         writer.writeheader()
         writer.writerows(rows)
+    # The sample billing system (Kalinga Power) learns these accounts too, so
+    # an agent calling about one of them finds it there and can record a
+    # promise or a complaint against it.
+    try:
+        import sample_kalinga_api
+
+        sample_kalinga_api.adopt([
+            {"consumer_no": a.consumer_no, "name": r["Name"], "mobile": r["Phone"], "amount": a.outstanding,
+             "due_date": datetime.strptime(r["Due Date"], "%d %B %Y").replace(tzinfo=UTC).date().isoformat(),
+             "division": a.division, "category": a.category, "language": "or-IN"}
+            for r, a in zip(rows, chosen)
+        ])
+    except Exception:  # the file is the deliverable; this is a convenience
+        import logging
+
+        logging.getLogger(__name__).warning("call file: accounts not adopted into the sample billing system", exc_info=True)
     return {
         "rows": len(rows),
         "matched_accounts": matched,
