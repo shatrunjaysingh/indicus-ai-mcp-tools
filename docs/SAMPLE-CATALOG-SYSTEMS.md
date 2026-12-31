@@ -402,3 +402,31 @@ For the Abandoned Cart & Pay-Online Nudges agent. Saved in `state/shop-carts.jso
 Seeded: CART-9001 Asha (2 hours ago), CART-9002 Arjun (15 minutes ago: too soon to call), CART-9003 Meera
 (already ordered), CART-9004 Sunita (5 hours ago). Times are set when the service starts; add your own with
 `POST /shop/carts` for a test.
+
+---
+
+## 11. `/dealer` — Sharma Furniture House (chair orders from Indicus Demo Bazaar)
+
+For the voice sales demo: a buyer finds a chair on Indicus Demo Bazaar (made up) and calls; the AI
+answers as the dealer, agrees product, colour, quantity and price, creates the order, sends `summary`
+(with the payment link) on WhatsApp; the buyer pays the 25% advance; the dealer's board shows it
+Confirmed. Saved in `state/dealer.json`.
+
+| Method | Path | MCP tool | Params / body | Response (records at) |
+|---|---|---|---|---|
+| GET | `/dealer/products` | `dealer_listDealerProducts` | — | `{count, products: [{code, name, colours, list_price, lowest_price, minimum_order, bulk_price, bulk_from, bulk_rule, stock, in_stock, dispatch_days, unit}]}` → **`products`** |
+| GET | `/dealer/products/{code}` | `dealer_getDealerProduct` | path (CH-201…CH-212, any case) | one product (with `seller_id`); 404 if unknown |
+| GET | `/dealer/sellers` | `dealer_findSellerOfProduct` | query `product_code` | `{seller_id, name, contact_person, mobile, city, address}`: who to call for the dealer's approval. 404 for an unknown product |
+| GET | `/dealer/sellers/{seller_id}` | `dealer_getSeller` | path (SL-101) | the same |
+| PATCH | `/dealer/sellers/{seller_id}` | `dealer_testSetSellerMobile` | body `{mobile}` | Test data: the dealer's mobile (default `+919031974521`, or env `DEMO_DEALER_PHONE`) |
+| POST | `/dealer/orders` | `dealer_createDealerOrder` | body `{product_code, colour, quantity, unit_price, city, buyer_name, mobile, dealer_approved?, note?}` | the order (`order_id` DO-10001…, `status` Awaiting payment, `subtotal`, `delivery_charge`, `delivery_note`, `total`, `advance`, `balance`, `pay_url`) + `summary`. 422 for a wrong colour, below the minimum, above stock, or a price below the floor without `dealer_approved` |
+| GET | `/dealer/orders` | `dealer_listDealerOrders` | query `mobile` (optional) | `{count, orders: [...]}` → **`orders`**, newest first |
+| GET | `/dealer/orders/{order_id}` | `dealer_getDealerOrder` | path | one order + `summary` |
+| GET/POST | `/dealer/pay/{order_id}` | (page, no key) | — | The buyer's payment page; POST marks the advance paid, status Confirmed |
+| GET | `/dealer/board` | (page, no key) | — | The dealer's order board, refreshing every 5 s |
+| POST | `/dealer/reset` | `dealer_testReset` | — | Test data: empties the orders |
+
+Price floor: `lowest_price`, or `bulk_price` once the quantity reaches `bulk_from`. Prices include 18% GST.
+Delivery: Ranchi free; rest of Jharkhand ₹600 up to 10 chairs, ₹1,500 above; Bihar, Odisha, West Bengal
+₹1,200 / ₹2,500; elsewhere quoted by the dealer (0 with a note). A CH-204 set counts as 2 chairs.
+Advance 25% of the total, rounded to the rupee.
