@@ -88,6 +88,11 @@ class PartnerEdit(BaseModel):
                              description="The partner's name, as the help line greets them; blank keeps it")
     customer_phone: str | None = Field(default=None, examples=["+919123456789"],
                                        description="The customer mobile the partner's first delivery is moved to; blank keeps it")
+    status: str | None = Field(default=None, examples=["Active"],
+                               description="Active, Inactive or Suspended: whether the help line may help them; blank keeps it")
+
+
+PARTNER_STATUSES = ("Active", "Inactive", "Suspended")
 
 
 class Attempt(BaseModel):
@@ -169,11 +174,13 @@ def store_app(
             # A partner's phones set through the API outlive a restart.
             for pid, kept in (saved.get("partners") or {}).items():
                 if pid in partners:
-                    partners[pid].update({k: v for k, v in kept.items() if k in ("phone", "name", "demo_customer")
+                    partners[pid].update({k: v for k, v in kept.items() if k in ("phone", "name", "demo_customer", "status")
                                           and not (k == "name" and str(v).strip().lower() in PLACEHOLDERS)})
         except (ValueError, KeyError) as exc:
             logger.warning("%s: saved test data unreadable, using the original: %s", slug, exc)
     by_phone = {c["phone"]: cid for cid, c in customers.items()}
+    for p in partners.values():
+        p.setdefault("status", "Active")
     partner_by_phone = {p["phone"]: pid for pid, p in partners.items()}
 
     def _save() -> None:
@@ -319,6 +326,38 @@ def store_app(
         return {**partners[pid], "deliveries_in_hand": len(_deliveries(pid))}
 
     @app.get(
+        "/delivery-partners/verify", operation_id="verifyDeliveryPartner", tags=["Deliveries"],
+        summary="Check a delivery partner: the ID they give matches the partner on this mobile, they are active, "
+        "and what they are delivering now",
+    )
+    def verify_partner(
+        phone: str = Query(description="The mobile the partner is calling from"),
+        partner_id: str = Query(description="The partner ID they say, e.g. MS-P001"),
+    ) -> dict:
+        pid = partner_by_phone.get(clean_phone(phone))
+        if pid is None:
+            return {"verified": False, "reason": "No delivery partner is registered on this mobile."}
+        given = "".join(ch for ch in partner_id.upper() if ch.isalnum())
+        want = "".join(ch for ch in pid if ch.isalnum())
+        if not given or not (given == want or (len(given) >= 3 and want.endswith(given))):
+            # The right ID is never told: the caller has to know it.
+            return {"verified": False, "reason": "The ID does not match the partner registered on this mobile."}
+        p = partners[pid]
+        status = p.get("status") or "Active"
+        in_hand = _deliveries(pid)
+        return {
+            "verified": status == "Active",
+            "reason": "" if status == "Active" else f"The partner is {status.lower()}: they may not be helped.",
+            "partner_id": pid,
+            "name": p.get("name"),
+            "status": status,
+            "active": status == "Active",
+            "hub": p.get("hub"),
+            "current_trip": ", ".join(o["order_id"] for o in in_hand) or "none",
+            "deliveries_in_hand": len(in_hand),
+        }
+
+    @app.get(
         "/delivery-partners/{partner_id}/deliveries", operation_id="listPartnerDeliveries", tags=["Deliveries"],
         summary="A delivery partner's deliveries still in hand: order, customer, mobile, address, amount to collect",
     )
@@ -356,6 +395,11 @@ def store_app(
             p["name"] = given["name"].strip()
         if "customer_phone" in given:
             p["demo_customer"] = valid_mobile(given["customer_phone"]) if given["customer_phone"] else ""
+        if given.get("status"):
+            picked = next((x for x in PARTNER_STATUSES if x.lower() == given["status"].strip().lower()), None)
+            if picked is None:
+                raise HTTPException(422, f"Status is one of {', '.join(PARTNER_STATUSES)}.")
+            p["status"] = picked
         _ensure_deliveries()
         _save()
         first = next(iter(_deliveries(pid)), None)
