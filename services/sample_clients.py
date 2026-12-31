@@ -15,6 +15,8 @@ nothing a customer owns is ever uploaded to IndicusAI.
     /clinic    CarePoint Clinics, appointments          (sample_clinic_api.py)
     /crm       LeadDesk CRM, leads, tickets, feedback   (sample_crm_api.py)
     /hiring    Kaam Staffing, applicants and interviews (sample_hiring_api.py)
+    /dealer    Sharma Furniture House, a chair dealer on Indicus Demo Bazaar:
+               orders, payment page, order board        (sample_dealer_api.py)
 
 The full route and field list, for writing mapping presets, is
 docs/SAMPLE-CATALOG-SYSTEMS.md.

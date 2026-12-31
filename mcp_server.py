@@ -47,6 +47,7 @@ from services import (
     recover_api,
     sample_clinic_api,
     sample_crm_api,
+    sample_dealer_api,
     sample_hiring_api,
     sample_insurer_api,
     sample_kalinga_api,
@@ -85,6 +86,8 @@ SERVICES: dict[str, FastAPI] = {
     "crm": sample_crm_api.app,
     # A hiring company's applicant tracking (the screening agent).
     "hiring": sample_hiring_api.app,
+    # A chair dealer on a made-up marketplace: orders, payment page, board.
+    "dealer": sample_dealer_api.app,
     # Dental AI's sample practice: files to load and what each should produce (read-only).
     "recover": recover_api.app,
 }
