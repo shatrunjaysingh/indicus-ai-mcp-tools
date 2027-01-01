@@ -174,3 +174,24 @@ def test_reset_and_unknown_order():
     missing = client.get("/pay/DO-10001")
     assert missing.status_code == 404 and "not found" in missing.text
     assert client.post("/pay/DO-99999").status_code == 404
+
+
+def test_guide_shows_the_dealer_masked_and_how_to_change_the_number():
+    page = client.get("/guide/")
+    assert page.status_code == 200
+    text = page.text
+    assert "Sharma Furniture House: the chair sales demo" in text
+    assert "•••••• 4521" in text and "9031974521" not in text
+    assert "(the default)" in text
+    assert "PATCH /dealer/sellers/SL-101" in text
+    assert "CH-201" in text and "CH-212" in text
+    client.patch("/sellers/SL-101", json={"mobile": "8757869540"})
+    text = client.get("/guide/").text
+    assert "•••••• 9540" in text and "8757869540" not in text
+    assert "a reset puts back •••••• 4521" in text
+
+
+def test_guide_needs_no_api_key(monkeypatch):
+    monkeypatch.setenv("SAMPLE_CLIENT_API_KEY", "secret-for-test")
+    assert client.get("/guide/").status_code == 200
+    assert client.get("/sellers/SL-101").status_code == 401

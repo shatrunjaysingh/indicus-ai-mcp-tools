@@ -802,3 +802,82 @@ def board() -> str:
         "<p class='note'>Sample dealer board — no money moves.</p>"
     )
     return _shell(title, body, f"{MARKETPLACE} · Seller board", wide=True, refresh=True)
+
+
+# ---- the demo guide (docs.indicus-ai.com/dealer/guide) ------------------------------
+
+#: Mounted, not a route: the dealer's own routes all need the API key, and a
+#: mounted app is outside them, so the guide is readable by anyone the docs
+#: site lets in. It shows the dealer's mobile with its last four digits only.
+guide_app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@guide_app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def guide() -> str:
+    """The chair sales demo for people: the dealer, the chairs, the script, and
+    how to put a real phone in as the dealer's."""
+    seller = DB["sellers"].get(SELLER_ID, {})
+    mobile = seller.get("mobile") or ""
+    default = os.environ.get("DEMO_DEALER_PHONE") or DEFAULT_DEALER_PHONE
+    chairs = "".join(
+        f"<tr><td><b>{_e(p['code'])}</b></td><td>{_e(p['name'])}<br>"
+        f"<span class='muted'>{_e(', '.join(p['colours']))}</span></td>"
+        f"<td class='r'>₹{inr(p['list_price'])}</td><td class='r'>₹{inr(p['lowest_price'])}</td>"
+        f"<td class='r'>{_e(p['minimum_order'])}</td><td>{_e(p['bulk_rule'])}</td>"
+        f"<td class='r'>{_in_stock(p)}</td></tr>"
+        for p in PRODUCTS.values()
+    )
+    head = "".join(
+        f"<th>{h}</th>"
+        for h in ("Code", "Chair", "List", "Lowest alone", "Min", "Bulk", "In stock")
+    )
+    calls = "".join(
+        f"<tr><td><code>{_e(c)}</code></td><td>{_e(w)}</td></tr>"
+        for c, w in (
+            ("GET /sellers?product_code=", "the dealer of a chair and the mobile to ring them on"),
+            ("POST /orders", "the order once the buyer and the dealer agree; returns the payment link"),
+            ("GET /products, /products/{code}", "the catalogue, if the bot is given it"),
+        )
+    )
+    body = f"""<style>.grid th{{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}}
+h2{{font-size:1.05rem;margin:0 0 8px}}pre{{background:var(--bg);padding:10px;border-radius:8px;overflow-x:auto}}</style>
+<div class='card'><p><a href='/datasets'>← All demo data</a></p>
+<h1>{_e(DEALER)}: the chair sales demo</h1>
+<p>A buyer finds a chair on {_e(MARKETPLACE)}, a made-up marketplace, and presses Call. The
+AI answers for the dealer: it answers questions about the chairs, agrees colour, quantity
+and price, and when the buyer wants the dealer (or a price below what it may agree alone)
+it rings the dealer's mobile and asks, or joins the buyer and the dealer on one call.
+Then it creates the order here and sends the buyer the payment link.</p></div>
+<div class='card'><h2>The dealer</h2>
+<p><b>{_e(seller.get('name') or DEALER)}</b>, {_e(seller.get('contact_person') or OWNER)},
+{_e(seller.get('address') or ADDRESS)}<br>
+Mobile the AI rings: <b>{_e(_masked(mobile))}</b>
+{"(the default)" if mobile == default else "(set by a tester; a reset puts back " + _e(_masked(default)) + ")"}</p>
+<h2>Putting a real phone in as the dealer's</h2>
+<p>In the <a href='/dealer/docs#/Test%20data'>API reference</a>, press <i>Authorize</i> and give
+the sample key, then <i>Try it out</i> on <code>PATCH /sellers/{{seller_id}}</code>:</p>
+<pre>PATCH /dealer/sellers/SL-101
+{{"mobile": "9876543210"}}</pre>
+<p>It is saved across restarts until a reset. For a number that survives resets too, set
+<code>DEMO_DEALER_PHONE</code> in <code>indicus-ai-mcp-tools/.env</code> and restart the
+container. Numbers here show their last four digits only.</p></div>
+<div class='card'><h2>The chairs</h2><p class='muted'>Prices include 18% GST. “Lowest alone”
+is the lowest price the AI may agree without asking the dealer.</p>
+<div style='overflow-x:auto'><table class='grid'><tr>{head}</tr>{chairs}</table></div></div>
+<div class='card'><h2>The script</h2>
+<p><b>Buyer</b> rings the line from the listing: “I want 12 of the ErgoMax chairs in grey.
+What is the best price?”</p>
+<p><b>AI</b> gives the price and the delivery charge for the buyer's city. Asked for less than
+it may agree alone, or to speak to the dealer, it says it will check with the dealer.</p>
+<p><b>Dealer's phone rings</b>: the AI asks for approval (or joins the two). After a yes it
+creates the order and sends the payment link on WhatsApp or SMS.</p>
+<p><b>Buyer pays</b> the 25% advance on the sample payment page; the order turns Confirmed on
+the <a href='/dealer/board'>dealer's board</a> within 5 seconds. No money moves.</p></div>
+<div class='card'><h2>What the bot calls</h2>
+<div style='overflow-x:auto'><table class='grid'><tr><th>Call</th><th>What for</th></tr>{calls}</table></div>
+<p><code>POST /reset</code> (with the API key) empties the orders and puts the dealer's
+default mobile back. The full API is at <a href='/dealer/docs'>API reference</a>.</p></div>"""
+    return _shell(f"{DEALER}: the chair sales demo", body, f"{MARKETPLACE} · Demo guide", wide=True)
+
+
+app.mount("/guide", guide_app)
