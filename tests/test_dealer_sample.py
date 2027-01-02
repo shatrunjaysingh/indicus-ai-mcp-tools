@@ -195,3 +195,29 @@ def test_guide_needs_no_api_key(monkeypatch):
     monkeypatch.setenv("SAMPLE_CLIENT_API_KEY", "secret-for-test")
     assert client.get("/guide/").status_code == 200
     assert client.get("/sellers/SL-101").status_code == 401
+
+
+def test_a_quote_works_out_the_figures_the_order_would():
+    """A demo call's agent multiplied 7,900 × 12 itself and said a number that
+    does not exist; the dealer's system gives the figures instead."""
+    q = client.get("/quote", params={"product_code": "CH-201", "quantity": 12, "city": "Bhubaneswar"}).json()
+    assert (q["unit_price"], q["subtotal"], q["delivery_charge"], q["total"], q["advance"]) == (
+        7900, 94800, 2500, 97300, 24325
+    )
+    assert q["summary"].startswith("12 × ₹7,900 = ₹94,800; delivery ₹2,500; total ₹97,300")
+    assert not q["needs_dealer"] and q["problems"] == []
+    placed = order(quantity=12, unit_price=7900, city="Bhubaneswar").json()
+    assert (placed["subtotal"], placed["total"], placed["advance"]) == (94800, 97300, 24325)
+    assert client.get("/orders").json()["count"] == 1  # the quote saved nothing
+
+
+def test_a_quote_uses_the_list_price_below_bulk_and_flags_a_price_for_the_dealer():
+    few = client.get("/quote", params={"product_code": "CH-201", "quantity": 2, "city": "Ranchi"}).json()
+    assert few["unit_price"] == 8900 and few["delivery_charge"] == 0 and few["total"] == 17800
+    low = client.get(
+        "/quote", params={"product_code": "CH-201", "quantity": 12, "city": "Patna", "unit_price": 7000}
+    ).json()
+    assert low["needs_dealer"] and "without the dealer" in low["summary"]
+    far = client.get("/quote", params={"product_code": "CH-201", "quantity": 12, "city": "Pune"}).json()
+    assert far["delivery_charge"] == 0 and "quoted by the dealer" in far["summary"]
+    assert client.get("/quote", params={"product_code": "CH-999", "quantity": 1, "city": "Patna"}).status_code == 404
