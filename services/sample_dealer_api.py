@@ -519,12 +519,9 @@ def create_order(body: OrderIn) -> dict:
             f"(₹{inr(floor)} for {body.quantity} {units}): ask the dealer first.",
         )
     mobile = valid_mobile(body.mobile)
-    unit_price = round(body.unit_price, 2)
-    unit_price = int(unit_price) if unit_price.is_integer() else unit_price
-    subtotal = round(unit_price * body.quantity)
-    state, charge, delivery_note = delivery(body.city, body.quantity * p["chairs_per_unit"])
-    total = subtotal + charge
-    advance = round(total * ADVANCE_SHARE)
+    unit_price, subtotal, state, charge, delivery_note, total, advance = _amounts(
+        p, body.quantity, body.unit_price, body.city
+    )
     order_id = DB.next_id("orders", "DO-", 10001)
     pay_url = public_url(SLUG, f"pay/{order_id}")
     order = {
@@ -561,6 +558,77 @@ def create_order(body: OrderIn) -> dict:
     DB["orders"][order_id] = order
     DB.save()
     return {**order, "summary": _summary(order)}
+
+
+def _amounts(p: dict, quantity: int, unit_price: float, city: str) -> tuple:
+    """(unit price, subtotal, state, delivery charge, delivery note, total, advance):
+    the one place an order's and a quote's figures are worked out."""
+    unit_price = round(float(unit_price), 2)
+    unit_price = int(unit_price) if unit_price.is_integer() else unit_price
+    subtotal = round(unit_price * quantity)
+    state, charge, note = delivery(city, quantity * p["chairs_per_unit"])
+    total = subtotal + charge
+    return unit_price, subtotal, state, charge, note, total, round(total * ADVANCE_SHARE)
+
+
+@app.get(
+    "/quote",
+    dependencies=KEYED,
+    operation_id="quoteDealerOrder",
+    summary="The price of an order before it is placed: unit price, delivery, total, advance",
+    description="Works out an order's figures exactly as POST /orders would: the price per chair "
+    "(the bulk price from its quantity, or the price agreed), the delivery charge for the city, "
+    "the total and the 25% advance. Read the figures from here rather than working them out. "
+    "Nothing is saved.",
+)
+def quote(
+    product_code: str = Query(..., description="Product code, e.g. CH-201."),
+    quantity: int = Query(..., ge=1, description="How many (sets, for a product sold in sets)."),
+    city: str = Query(..., description="Delivery city, e.g. Bhubaneswar."),
+    unit_price: float | None = Query(
+        None, gt=0, description="A price per chair agreed with the buyer; blank for the standard price."
+    ),
+) -> dict:
+    p = _find(product_code)
+    units = "sets" if p["unit"] == "set" else "chairs"
+    bulk = quantity >= p["bulk_from"]
+    standard = p["bulk_price"] if bulk else p["list_price"]
+    price, subtotal, _state, charge, note, total, advance = _amounts(
+        p, quantity, unit_price or standard, city
+    )
+    floor = min(p["lowest_price"], p["bulk_price"]) if bulk else p["lowest_price"]
+    problems = []
+    if quantity < p["minimum_order"]:
+        problems.append(f"The minimum order is {p['minimum_order']} {units}.")
+    if quantity > _in_stock(p):
+        problems.append(f"Only {_in_stock(p)} {units} in stock.")
+    out = {
+        "product_code": p["code"],
+        "product_name": p["name"],
+        "colours": p["colours"],
+        "quantity": quantity,
+        "unit_price": price,
+        "price_rule": (
+            "the agreed price" if unit_price else (p["bulk_rule"] if bulk else "the list price")
+        ),
+        "subtotal": subtotal,
+        "city": city.strip(),
+        "delivery_charge": charge,
+        "delivery_note": note,
+        "total": total,
+        "advance": advance,
+        "balance": total - advance,
+        "needs_dealer": price < floor,
+        "problems": problems,
+    }
+    deliv = f"delivery ₹{inr(charge)}" if charge else note
+    out["summary"] = (
+        f"{quantity} × ₹{inr(price)} = ₹{inr(subtotal)}; {deliv}; total ₹{inr(total)}; "
+        f"advance (25%) ₹{inr(advance)}."
+        + (" Below what may be agreed without the dealer." if out["needs_dealer"] else "")
+        + (" " + " ".join(problems) if problems else "")
+    )
+    return out
 
 
 def _summary(o: dict) -> str:
@@ -834,6 +902,7 @@ def guide() -> str:
     calls = "".join(
         f"<tr><td><code>{_e(c)}</code></td><td>{_e(w)}</td></tr>"
         for c, w in (
+            ("GET /quote", "the figures for an order: price per chair, delivery, total, advance"),
             ("GET /sellers?product_code=", "the dealer of a chair and the mobile to ring them on"),
             ("POST /orders", "the order once the buyer and the dealer agree; returns the payment link"),
             ("GET /products, /products/{code}", "the catalogue, if the bot is given it"),
