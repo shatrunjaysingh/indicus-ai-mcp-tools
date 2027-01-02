@@ -221,3 +221,33 @@ def test_a_quote_uses_the_list_price_below_bulk_and_flags_a_price_for_the_dealer
     far = client.get("/quote", params={"product_code": "CH-201", "quantity": 12, "city": "Pune"}).json()
     assert far["delivery_charge"] == 0 and "quoted by the dealer" in far["summary"]
     assert client.get("/quote", params={"product_code": "CH-999", "quantity": 1, "city": "Patna"}).status_code == 404
+
+
+def test_a_price_above_the_dealers_own_is_never_charged():
+    """A voice agent on another model offered "₹8,200 for 12" (the bulk price is
+    ₹7,900) and passed it on; the dealer's own price stands."""
+    q = client.get(
+        "/quote", params={"product_code": "CH-201", "quantity": 12, "city": "Bhubaneswar", "unit_price": 8200}
+    ).json()
+    assert (q["unit_price"], q["total"], q["advance"]) == (7900, 97300, 24325)
+    assert q["price_rule"] != "the agreed price"
+    placed = order(quantity=12, unit_price=8200).json()
+    assert (placed["unit_price"], placed["total"]) == (7900, 97300)
+
+
+def test_a_lower_bargained_price_is_used_and_a_blank_price_is_the_standard_one():
+    q = client.get(
+        "/quote", params={"product_code": "CH-201", "quantity": 2, "city": "Ranchi", "unit_price": 8500}
+    ).json()
+    assert q["unit_price"] == 8500 and q["price_rule"] == "the agreed price"
+    body = {k: v for k, v in ORDER.items() if k != "unit_price"}
+    placed = client.post("/orders", json=body).json()
+    assert (placed["unit_price"], placed["total"]) == (7900, 97300)
+
+
+def test_hindi_city_names_get_the_same_delivery():
+    for city in ("भुवनेश्वर", "भुबनेश्वर"):
+        q = client.get("/quote", params={"product_code": "CH-201", "quantity": 12, "city": city}).json()
+        assert (q["delivery_charge"], q["total"]) == (2500, 97300), city
+    free = client.get("/quote", params={"product_code": "CH-201", "quantity": 2, "city": "रांची"}).json()
+    assert free["delivery_charge"] == 0 and "Free delivery" in free["delivery_note"]

@@ -309,6 +309,31 @@ _CITY_STATE = {
     "odisha": "Odisha",
     "orissa": "Odisha",
     "west bengal": "West Bengal",
+    # As a Hindi-speaking caller's words reach the system: Devanagari.
+    "रांची": "Jharkhand",
+    "राँची": "Jharkhand",
+    "जमशेदपुर": "Jharkhand",
+    "धनबाद": "Jharkhand",
+    "बोकारो": "Jharkhand",
+    "हज़ारीबाग": "Jharkhand",
+    "हजारीबाग": "Jharkhand",
+    "देवघर": "Jharkhand",
+    "पटना": "Bihar",
+    "गया": "Bihar",
+    "मुज़फ़्फ़रपुर": "Bihar",
+    "मुजफ्फरपुर": "Bihar",
+    "भागलपुर": "Bihar",
+    "भुवनेश्वर": "Odisha",
+    "भुबनेश्वर": "Odisha",
+    "कटक": "Odisha",
+    "राउरकेला": "Odisha",
+    "पुरी": "Odisha",
+    "कोलकाता": "West Bengal",
+    "कलकत्ता": "West Bengal",
+    "हावड़ा": "West Bengal",
+    "दुर्गापुर": "West Bengal",
+    "आसनसोल": "West Bengal",
+    "सिलीगुड़ी": "West Bengal",
 }
 _NEARBY = {"Bihar", "Odisha", "West Bengal"}
 
@@ -318,7 +343,7 @@ def delivery(city: str, chairs: int) -> tuple[str, int, str]:
     key = " ".join(city.lower().replace(",", " ").split())
     state = _CITY_STATE.get(key, "Other")
     big = chairs > 10
-    if key == "ranchi":
+    if key in ("ranchi", "रांची", "राँची"):
         return state, 0, "Free delivery within Ranchi city."
     if state == "Jharkhand":
         return (
@@ -468,8 +493,11 @@ class OrderIn(BaseModel):
     product_code: str = Field(..., description="Product code from the catalogue, e.g. CH-201.")
     colour: str = Field(..., description="One of the product's colours, e.g. Grey.")
     quantity: int = Field(..., ge=1, description="How many (sets, for a product sold in sets).")
-    unit_price: float = Field(
-        ..., gt=0, description="Agreed price per chair (per set for sets), in rupees, GST included."
+    unit_price: float | None = Field(
+        None,
+        gt=0,
+        description="A lower price per chair (per set for sets) the buyer bargained for, in rupees, "
+        "GST included; blank for the standard price. A price above the standard one is ignored.",
     )
     city: str = Field(..., description="Delivery city, e.g. Ranchi, Patna, Bhubaneswar, Kolkata.")
     buyer_name: str = Field(..., min_length=1, description="The buyer's name.")
@@ -510,17 +538,16 @@ def create_order(body: OrderIn) -> dict:
     left = _in_stock(p)
     if body.quantity > left:
         raise HTTPException(422, f"Only {left} {units} of {p['name']} in stock.")
-    bulk = body.quantity >= p["bulk_from"]
-    floor = min(p["lowest_price"], p["bulk_price"]) if bulk else p["lowest_price"]
-    if body.unit_price < floor and not body.dealer_approved:
+    asked, _rule, floor = _price(p, body.quantity, body.unit_price)
+    if asked < floor and not body.dealer_approved:
         raise HTTPException(
             422,
-            f"₹{inr(body.unit_price)} is below what can be agreed without the dealer "
+            f"₹{inr(asked)} is below what can be agreed without the dealer "
             f"(₹{inr(floor)} for {body.quantity} {units}): ask the dealer first.",
         )
     mobile = valid_mobile(body.mobile)
     unit_price, subtotal, state, charge, delivery_note, total, advance = _amounts(
-        p, body.quantity, body.unit_price, body.city
+        p, body.quantity, asked, body.city
     )
     order_id = DB.next_id("orders", "DO-", 10001)
     pay_url = public_url(SLUG, f"pay/{order_id}")
@@ -560,6 +587,20 @@ def create_order(body: OrderIn) -> dict:
     return {**order, "summary": _summary(order)}
 
 
+def _price(p: dict, quantity: int, asked: float | None) -> tuple[float, str, float]:
+    """(price per chair, where it came from, the lowest agreeable without the dealer).
+
+    The standard price is the bulk price from the quantity, else the list price.
+    A price asked for is used only when it is lower (a buyer's bargain); a higher
+    one is never charged: the dealer's own price stands, whatever was said."""
+    bulk = quantity >= p["bulk_from"]
+    standard = p["bulk_price"] if bulk else p["list_price"]
+    floor = min(p["lowest_price"], p["bulk_price"]) if bulk else p["lowest_price"]
+    if asked and asked < standard:
+        return asked, "the agreed price", floor
+    return standard, (p["bulk_rule"] if bulk else "the list price"), floor
+
+
 def _amounts(p: dict, quantity: int, unit_price: float, city: str) -> tuple:
     """(unit price, subtotal, state, delivery charge, delivery note, total, advance):
     the one place an order's and a quote's figures are worked out."""
@@ -586,17 +627,16 @@ def quote(
     quantity: int = Query(..., ge=1, description="How many (sets, for a product sold in sets)."),
     city: str = Query(..., description="Delivery city, e.g. Bhubaneswar."),
     unit_price: float | None = Query(
-        None, gt=0, description="A price per chair agreed with the buyer; blank for the standard price."
+        None,
+        gt=0,
+        description="Only a lower price per chair the buyer bargained for; blank for the "
+        "standard price. A price above the standard one is ignored.",
     ),
 ) -> dict:
     p = _find(product_code)
     units = "sets" if p["unit"] == "set" else "chairs"
-    bulk = quantity >= p["bulk_from"]
-    standard = p["bulk_price"] if bulk else p["list_price"]
-    price, subtotal, _state, charge, note, total, advance = _amounts(
-        p, quantity, unit_price or standard, city
-    )
-    floor = min(p["lowest_price"], p["bulk_price"]) if bulk else p["lowest_price"]
+    asked, rule, floor = _price(p, quantity, unit_price)
+    price, subtotal, _state, charge, note, total, advance = _amounts(p, quantity, asked, city)
     problems = []
     if quantity < p["minimum_order"]:
         problems.append(f"The minimum order is {p['minimum_order']} {units}.")
@@ -608,9 +648,7 @@ def quote(
         "colours": p["colours"],
         "quantity": quantity,
         "unit_price": price,
-        "price_rule": (
-            "the agreed price" if unit_price else (p["bulk_rule"] if bulk else "the list price")
-        ),
+        "price_rule": rule,
         "subtotal": subtotal,
         "city": city.strip(),
         "delivery_charge": charge,
